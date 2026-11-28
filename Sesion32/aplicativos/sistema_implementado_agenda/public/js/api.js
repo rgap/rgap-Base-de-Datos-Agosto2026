@@ -1,14 +1,14 @@
 // Llamadas a la API del servidor. Devuelve el JSON de la respuesta o lanza un
 // Error con el mensaje que envió el servidor.
-export async function api(url, metodo = "GET", datos) {
-  const opciones = datos === undefined
-    ? { method: metodo }
-    : { method: metodo, headers: { "Content-Type": "application/json" }, body: JSON.stringify(datos) };
+export async function api(url, method = "GET", data) {
+  const options = data === undefined
+    ? { method }
+    : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) };
 
-  const response = await fetch(url, opciones);
-  const resultado = await response.json().catch(() => ({}));
+  const response = await fetch(url, options);
+  const result = await response.json().catch(() => ({}));
 
-  if (!response.ok) throw new Error(resultado.error || "No se pudo conectar. Inténtalo de nuevo.");
+  if (!response.ok) throw new Error(result.error || "No se pudo conectar. Inténtalo de nuevo.");
 
-  return resultado;
+  return result;
 }

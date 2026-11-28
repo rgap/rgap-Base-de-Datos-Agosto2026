@@ -3,78 +3,78 @@
 // del cuadro nativo del navegador. Llama a POST /api/reset, que no requiere sesión.
 (() => {
   // Crea un elemento con clase y texto opcionales.
-  function crear(etiqueta, clase, texto) {
-    const elemento = document.createElement(etiqueta);
+  function createElement(tag, className, text) {
+    const element = document.createElement(tag);
 
-    if (clase) elemento.className = clase;
-    if (texto !== undefined) elemento.textContent = texto;
+    if (className) element.className = className;
+    if (text !== undefined) element.textContent = text;
 
-    return elemento;
+    return element;
   }
 
-  function boton(clase, texto, alPulsar) {
-    const elemento = crear("button", clase, texto);
+  function createButton(className, text, onClick) {
+    const button = createElement("button", className, text);
 
-    elemento.type = "button";
-    if (alPulsar) elemento.addEventListener("click", alPulsar);
+    button.type = "button";
+    if (onClick) button.addEventListener("click", onClick);
 
-    return elemento;
+    return button;
   }
 
   // Resuelve true solo si se pulsa "Reiniciar datos".
-  function confirmar(titulo, detalle) {
+  function confirmReset(title, detail) {
     return new Promise((resolve) => {
-      const dialogo = crear("dialog", "confirm-dialog");
+      const dialog = createElement("dialog", "confirm-dialog");
 
-      const terminar = (aceptado) => {
-        dialogo.close();
-        dialogo.remove();
-        resolve(aceptado);
+      const finish = (accepted) => {
+        dialog.close();
+        dialog.remove();
+        resolve(accepted);
       };
 
-      const acciones = crear("div", "confirm-actions");
-      acciones.append(
-        boton("secondary", "Cancelar", () => terminar(false)),
-        boton("primary", "Reiniciar datos", () => terminar(true)),
+      const actions = createElement("div", "confirm-actions");
+      actions.append(
+        createButton("secondary", "Cancelar", () => finish(false)),
+        createButton("primary", "Reiniciar datos", () => finish(true)),
       );
 
-      const cuerpo = crear("div", "confirm-body");
-      cuerpo.append(crear("h2", "", titulo), crear("p", "", detalle), acciones);
-      dialogo.append(cuerpo);
+      const body = createElement("div", "confirm-body");
+      body.append(createElement("h2", "", title), createElement("p", "", detail), actions);
+      dialog.append(body);
 
       // Un clic fuera del cuadro (sobre el fondo) equivale a cancelar; Escape también.
-      dialogo.addEventListener("click", (event) => {
-        if (event.target === dialogo) terminar(false);
+      dialog.addEventListener("click", (event) => {
+        if (event.target === dialog) finish(false);
       });
-      dialogo.addEventListener("cancel", () => terminar(false));
+      dialog.addEventListener("cancel", () => finish(false));
 
-      document.body.append(dialogo);
-      dialogo.showModal();
+      document.body.append(dialog);
+      dialog.showModal();
     });
   }
 
-  const reiniciar = boton("reset-datos-btn", "Reiniciar datos");
+  const resetButton = createButton("reset-datos-btn", "Reiniciar datos");
 
-  const pie = crear("div", "reset-footer");
-  pie.append(reiniciar);
-  document.body.append(pie);
+  const footer = createElement("div", "reset-footer");
+  footer.append(resetButton);
+  document.body.append(footer);
 
-  reiniciar.addEventListener("click", async () => {
-    const aceptado = await confirmar(
+  resetButton.addEventListener("click", async () => {
+    const accepted = await confirmReset(
       "¿Reiniciar todos los datos al estado inicial?",
       "Se borrarán los contactos y grupos que agregaste, y la agenda volverá a sus datos de ejemplo.",
     );
-    if (!aceptado) return;
+    if (!accepted) return;
 
-    reiniciar.disabled = true;
+    resetButton.disabled = true;
 
     try {
       const response = await fetch("/api/reset", { method: "POST" });
       if (!response.ok) throw new Error();
       window.location.reload();
     } catch {
-      reiniciar.disabled = false;
-      reiniciar.textContent = "No se pudo reiniciar. Reintentar";
+      resetButton.disabled = false;
+      resetButton.textContent = "No se pudo reiniciar. Reintentar";
     }
   });
 })();

@@ -1,41 +1,41 @@
 // Pestañas Contactos y Grupos. La pestaña activa se refleja en la URL (#contactos, #grupos).
 import { $ } from "./dom.js";
 
-const pestañas = [
-  { tab: $("tab-contactos"), vista: $("vista-contactos"), hash: "#contactos" },
-  { tab: $("tab-grupos"), vista: $("vista-grupos"), hash: "#grupos" },
+const tabs = [
+  { tab: $("tab-contactos"), view: $("vista-contactos"), hash: "#contactos" },
+  { tab: $("tab-grupos"), view: $("vista-grupos"), hash: "#grupos" },
 ];
 
 
-export function mostrarPestaña(hash, enfocar = false) {
-  const activa = pestañas.find((p) => p.hash === hash) ?? pestañas[0];
+export function showTab(hash, focus = false) {
+  const active = tabs.find((t) => t.hash === hash) ?? tabs[0];
 
-  for (const p of pestañas) {
-    const es = p === activa;
-    p.tab.setAttribute("aria-selected", String(es));
-    p.tab.tabIndex = es ? 0 : -1;
-    p.vista.hidden = !es;
+  for (const t of tabs) {
+    const isActive = t === active;
+    t.tab.setAttribute("aria-selected", String(isActive));
+    t.tab.tabIndex = isActive ? 0 : -1;
+    t.view.hidden = !isActive;
   }
 
-  if (enfocar) activa.tab.focus();
-  history.replaceState(null, "", activa.hash);
+  if (focus) active.tab.focus();
+  history.replaceState(null, "", active.hash);
 }
 
 
-export function conectarPestañas() {
-  pestañas.forEach((p, i) => {
-    p.tab.addEventListener("click", () => mostrarPestaña(p.hash));
+export function connectTabs() {
+  tabs.forEach((t, i) => {
+    t.tab.addEventListener("click", () => showTab(t.hash));
 
     // Flechas izquierda y derecha cambian de pestaña, como en un tablist.
-    p.tab.addEventListener("keydown", (event) => {
+    t.tab.addEventListener("keydown", (event) => {
       if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
 
-      const paso = event.key === "ArrowRight" ? 1 : -1;
-      const siguiente = pestañas[(i + paso + pestañas.length) % pestañas.length];
-      mostrarPestaña(siguiente.hash, true);
+      const step = event.key === "ArrowRight" ? 1 : -1;
+      const next = tabs[(i + step + tabs.length) % tabs.length];
+      showTab(next.hash, true);
     });
   });
 
-  window.addEventListener("hashchange", () => mostrarPestaña(location.hash));
-  mostrarPestaña(location.hash);
+  window.addEventListener("hashchange", () => showTab(location.hash));
+  showTab(location.hash);
 }

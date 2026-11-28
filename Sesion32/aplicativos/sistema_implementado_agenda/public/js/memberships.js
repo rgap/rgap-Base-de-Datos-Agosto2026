@@ -1,8 +1,8 @@
 // Formulario "Poner en un grupo" (Historia 5): un contacto entra a un grupo con su rol.
 import { api } from "./api.js";
-import { conectarDialogo } from "./dialogos.js";
+import { connectFormDialog } from "./dialogs.js";
 import { toast } from "./dom.js";
-import { estado } from "./estado.js";
+import { state } from "./state.js";
 
 // Rol sugerido por "Datos demo" según el grupo.
 const DEMO_ROLES = {
@@ -15,49 +15,49 @@ const DEMO_ROLES = {
 };
 
 
-// Se abre con el contacto o el grupo ya elegidos: abrirPertenencia({ contactoId }) o ({ grupoId }).
-export const abrirPertenencia = conectarDialogo({
+// Se abre con el contacto o el grupo ya elegidos: openMembershipForm({ contactId }) o ({ groupId }).
+export const openMembershipForm = connectFormDialog({
   id: "dialogo-pertenencia",
 
   // Demo: la primera pareja contacto-grupo que aún no existe, empezando por el
   // contacto y el grupo ya elegidos, con un rol que va con el grupo.
   demo(form) {
-    // Copia de `lista` con el elemento `id` al frente.
-    const primero = (lista, id) => [...lista].sort((a, b) => (b.id === id) - (a.id === id));
-    const grupos = primero(estado.grupos, Number(form.grupo_id.value));
+    // Copia de `list` con el elemento `id` al frente.
+    const firstOf = (list, id) => [...list].sort((a, b) => (b.id === id) - (a.id === id));
+    const groups = firstOf(state.groups, Number(form.grupo_id.value));
 
-    for (const contacto of primero(estado.contactos, Number(form.contacto_id.value))) {
-      const grupo = grupos.find((g) => !contacto.grupos.some((suyo) => suyo.id === g.id));
-      if (!grupo) continue;
+    for (const contact of firstOf(state.contacts, Number(form.contacto_id.value))) {
+      const group = groups.find((g) => !contact.grupos.some((own) => own.id === g.id));
+      if (!group) continue;
 
-      form.contacto_id.value = contacto.id;
-      form.grupo_id.value = grupo.id;
-      form.rol.value = DEMO_ROLES[grupo.nombre] ?? "amigo";
+      form.contacto_id.value = contact.id;
+      form.grupo_id.value = group.id;
+      form.rol.value = DEMO_ROLES[group.nombre] ?? "amigo";
       return;
     }
 
     toast("Todos los contactos ya están en todos los grupos.");
   },
 
-  llenar(form, eleccion) {
-    const { contactoId, grupoId } = eleccion ?? {};
+  fill(form, selection) {
+    const { contactId, groupId } = selection ?? {};
 
-    form.contacto_id.replaceChildren(...estado.contactos.map((c) => new Option(c.nombre, c.id)));
-    form.grupo_id.replaceChildren(...estado.grupos.map((g) => new Option(g.nombre, g.id)));
+    form.contacto_id.replaceChildren(...state.contacts.map((c) => new Option(c.nombre, c.id)));
+    form.grupo_id.replaceChildren(...state.groups.map((g) => new Option(g.nombre, g.id)));
 
-    if (contactoId) form.contacto_id.value = contactoId;
-    if (grupoId) form.grupo_id.value = grupoId;
+    if (contactId) form.contacto_id.value = contactId;
+    if (groupId) form.grupo_id.value = groupId;
 
     // Con el grupo ya elegido, sugiere un contacto que aún no esté en él.
-    if (grupoId && !contactoId) {
-      const libre = estado.contactos.find((c) => !c.grupos.some((g) => g.id === grupoId));
-      if (libre) form.contacto_id.value = libre.id;
+    if (groupId && !contactId) {
+      const available = state.contacts.find((c) => !c.grupos.some((g) => g.id === groupId));
+      if (available) form.contacto_id.value = available.id;
     }
 
-    (contactoId ? form.grupo_id : form.contacto_id).focus();
+    (contactId ? form.grupo_id : form.contacto_id).focus();
   },
 
-  async enviar(form) {
+  async submit(form) {
     await api("/api/pertenencias", "POST", {
       contacto_id: Number(form.contacto_id.value),
       grupo_id: Number(form.grupo_id.value),

@@ -1,16 +1,16 @@
 // Pestaña Grupos (Historias 4 y 6): tarjetas con sus miembros y formulario de
 // alta, edición y eliminación.
 import { api } from "./api.js";
-import { pintarLista, resaltar } from "./busqueda.js";
-import { conectarDialogo } from "./dialogos.js";
-import { boton, crear, punto } from "./dom.js";
-import { estado } from "./estado.js";
-import { mostrarPestaña } from "./pestanas.js";
-import { abrirPertenencia } from "./pertenencias.js";
-import { cuantos } from "./texto.js";
+import { connectFormDialog } from "./dialogs.js";
+import { colorDot, createButton, createElement } from "./dom.js";
+import { countLabel } from "./format.js";
+import { openMembershipForm } from "./memberships.js";
+import { highlight, renderList } from "./search.js";
+import { state } from "./state.js";
+import { showTab } from "./tabs.js";
 
 // Ejemplos para "Datos demo": se usa el primero que aún no esté en la agenda.
-const DEMO_GRUPOS = [
+const DEMO_GROUPS = [
   { nombre: "Vecinos", color: "verde", descripcion: "Los del edificio." },
   { nombre: "Fútbol", color: "azul", descripcion: "La pichanga de los sábados." },
   { nombre: "Universidad", color: "gris", descripcion: "" },
@@ -21,67 +21,67 @@ const DEMO_GRUPOS = [
 // ---------- Tarjetas ----------
 
 // Quién está en el grupo, con su rol: el otro lado de la relación N:M.
-function listaDeMiembros(grupoId) {
-  const miembros = estado.contactos.flatMap((c) => c.grupos
-    .filter((g) => g.id === grupoId)
-    .map((g) => ({ nombre: c.nombre, rol: g.rol })));
+function memberList(groupId) {
+  const members = state.contacts.flatMap((contact) => contact.grupos
+    .filter((group) => group.id === groupId)
+    .map((group) => ({ nombre: contact.nombre, rol: group.rol })));
 
-  const ul = crear("ul", "members");
+  const list = createElement("ul", "members");
 
-  if (!miembros.length) {
-    ul.append(crear("li", "members-empty", "Nadie todavía."));
-    return ul;
+  if (!members.length) {
+    list.append(createElement("li", "members-empty", "Nadie todavía."));
+    return list;
   }
 
-  ul.append(...miembros.map((m) => {
-    const li = crear("li", "", m.nombre);
-    if (m.rol) li.append(crear("em", "", m.rol));
-    return li;
+  list.append(...members.map((member) => {
+    const item = createElement("li", "", member.nombre);
+    if (member.rol) item.append(createElement("em", "", member.rol));
+    return item;
   }));
-  return ul;
+  return list;
 }
 
 // Una tarjeta de grupo: nombre y total, descripción, miembros y acciones.
-function tarjetaGrupo(g, busqueda) {
-  const item = crear("li", `card group borde-${g.color || "gris"}`);
+function groupCard(group, query) {
+  const card = createElement("li", `card group borde-${group.color || "gris"}`);
 
-  const nombre = crear("strong");
-  nombre.replaceChildren(...resaltar(g.nombre, busqueda));
+  const name = createElement("strong");
+  name.replaceChildren(...highlight(group.nombre, query));
 
-  const cabeza = crear("div", "group-head");
-  cabeza.append(punto(g.color), nombre, crear("span", "count", cuantos(g.contactos, "contacto", "contactos")));
-  item.append(cabeza);
+  const header = createElement("div", "group-head");
+  header.append(colorDot(group.color), name, createElement("span", "count", countLabel(group.contactos, "contacto", "contactos")));
+  card.append(header);
 
-  if (g.descripcion) {
-    const descripcion = crear("p", "group-desc");
-    descripcion.replaceChildren(...resaltar(g.descripcion, busqueda));
-    item.append(descripcion);
+  if (group.descripcion) {
+    const description = createElement("p", "group-desc");
+    description.replaceChildren(...highlight(group.descripcion, query));
+    card.append(description);
   }
 
-  const acciones = crear("div", "group-actions");
-  acciones.append(
-    boton("link-button", "+ Agregar contacto", () => abrirPertenencia({ grupoId: g.id })),
-    boton("link-button", "Editar", () => abrirGrupo(g), `Editar el grupo ${g.nombre}`),
+  const actions = createElement("div", "group-actions");
+  actions.append(
+    createButton("link-button", "+ Agregar contacto", () => openMembershipForm({ groupId: group.id })),
+    createButton("link-button", "Editar", () => openGroupForm(group), `Editar el grupo ${group.nombre}`),
   );
 
-  item.append(listaDeMiembros(g.id), acciones);
-  return item;
+  card.append(memberList(group.id), actions);
+  return card;
 }
 
 
 // ---------- Lista ----------
 
 // Búsqueda por nombre o descripción.
-export function pintarGrupos() {
-  pintarLista({
-    nombre: "grupos",
-    elementos: estado.grupos,
-    campos: (g) => [g.nombre, g.descripcion],
+export function renderGroups() {
+  renderList({
+    id: "grupos",
+    items: state.groups,
+    fields: (g) => [g.nombre, g.descripcion],
     singular: "grupo",
     plural: "grupos",
-    sinElementos: "Todavía no hay grupos. Crea el primero con «Nuevo grupo».",
-    filas: (visibles, busqueda) => visibles.map((g) => tarjetaGrupo(g, busqueda)),
-    repintar: pintarGrupos,
+    emptyText: "Todavía no hay grupos. Crea el primero con «Nuevo grupo».",
+    rows: (visible, query) => visible.map((g) => groupCard(g, query)),
+    rerender: renderGroups,
   });
 }
 
@@ -89,55 +89,55 @@ export function pintarGrupos() {
 // ---------- Formulario ----------
 
 // Aviso de qué pasa con los contactos al eliminar un grupo.
-function detalleEliminarGrupo(total) {
+function deleteGroupDetail(total) {
   if (total === 0) return "No se puede deshacer.";
   if (total === 1) return "1 contacto saldrá del grupo, pero seguirá en la agenda. No se puede deshacer.";
   return `${total} contactos saldrán del grupo, pero seguirán en la agenda. No se puede deshacer.`;
 }
 
-export const abrirGrupo = conectarDialogo({
+export const openGroupForm = connectFormDialog({
   id: "dialogo-grupo",
-  titulos: { nuevo: "Nuevo grupo", editar: "Editar grupo" },
-  botones: { nuevo: "Crear grupo", editar: "Guardar" },
+  titles: { create: "Nuevo grupo", edit: "Editar grupo" },
+  buttons: { create: "Crear grupo", edit: "Guardar" },
 
   demo(form) {
-    const usados = new Set(estado.grupos.map((g) => g.nombre));
-    const ejemplo = DEMO_GRUPOS.find((e) => !usados.has(e.nombre)) ?? DEMO_GRUPOS.at(-1);
+    const used = new Set(state.groups.map((g) => g.nombre));
+    const example = DEMO_GROUPS.find((e) => !used.has(e.nombre)) ?? DEMO_GROUPS.at(-1);
 
-    form.nombre.value = ejemplo.nombre;
-    form.color.value = ejemplo.color;
-    form.descripcion.value = ejemplo.descripcion;
+    form.nombre.value = example.nombre;
+    form.color.value = example.color;
+    form.descripcion.value = example.descripcion;
   },
 
-  llenar(form, grupo) {
-    if (!grupo) return;
+  fill(form, group) {
+    if (!group) return;
 
-    form.nombre.value = grupo.nombre;
-    form.descripcion.value = grupo.descripcion ?? "";
-    form.color.value = grupo.color || "gris";
+    form.nombre.value = group.nombre;
+    form.descripcion.value = group.descripcion ?? "";
+    form.color.value = group.color || "gris";
   },
 
-  async enviar(form, grupo) {
-    const datos = {
+  async submit(form, group) {
+    const data = {
       nombre: form.nombre.value,
       descripcion: form.descripcion.value,
       color: form.color.value,
     };
 
-    if (grupo) {
-      const editado = await api(`/api/grupos/${grupo.id}`, "PUT", datos);
-      return `Se guardaron los cambios del grupo «${editado.nombre}».`;
+    if (group) {
+      const updated = await api(`/api/grupos/${group.id}`, "PUT", data);
+      return `Se guardaron los cambios del grupo «${updated.nombre}».`;
     }
 
-    const creado = await api("/api/grupos", "POST", datos);
-    mostrarPestaña("#grupos");
-    return `Grupo «${creado.nombre}» creado.`;
+    const created = await api("/api/grupos", "POST", data);
+    showTab("#grupos");
+    return `Grupo «${created.nombre}» creado.`;
   },
 
-  eliminacion: (grupo) => ({
-    url: `/api/grupos/${grupo.id}`,
-    titulo: `¿Eliminar el grupo «${grupo.nombre}»?`,
-    detalle: detalleEliminarGrupo(grupo.contactos),
-    mensaje: `Grupo «${grupo.nombre}» eliminado.`,
+  deletion: (group) => ({
+    url: `/api/grupos/${group.id}`,
+    title: `¿Eliminar el grupo «${group.nombre}»?`,
+    detail: deleteGroupDetail(group.contactos),
+    message: `Grupo «${group.nombre}» eliminado.`,
   }),
 });

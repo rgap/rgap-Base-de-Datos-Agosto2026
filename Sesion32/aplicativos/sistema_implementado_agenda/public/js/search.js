@@ -1,88 +1,88 @@
 // Buscador de cada pestaña (Historia 7): filtra la lista ya cargada, sin
 // distinguir mayúsculas ni tildes, y resalta lo que coincide.
-import { $, boton, crear } from "./dom.js";
-import { contadorTexto } from "./texto.js";
+import { $, createButton, createElement } from "./dom.js";
+import { counterText } from "./format.js";
 
 
 // Para buscar sin distinguir mayúsculas ni tildes: "diaz" encuentra "Díaz".
-const normalizar = (texto) => (texto ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+const normalize = (text) => (text ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
-const coincide = (busqueda, ...campos) => campos.some((campo) => normalizar(campo).includes(normalizar(busqueda)));
+const matches = (query, ...fields) => fields.some((field) => normalize(field).includes(normalize(query)));
 
 
-// Parte `valor` en trozos de texto y <mark> donde coincide `busqueda`.
+// Parte `value` en trozos de texto y <mark> donde coincide `query`.
 // Cada letra normalizada recuerda de qué letra original sale, para cortar el texto original.
-export function resaltar(valor, busqueda) {
-  const letras = Array.from(valor ?? "");
-  const termino = normalizar(busqueda);
-  if (!termino) return [letras.join("")];
+export function highlight(value, query) {
+  const letters = Array.from(value ?? "");
+  const term = normalize(query);
+  if (!term) return [letters.join("")];
 
-  let normal = "";
-  const origen = [];
-  letras.forEach((letra, i) => {
-    const n = normalizar(letra);
-    for (let k = 0; k < n.length; k++) origen.push(i);
-    normal += n;
+  let normalized = "";
+  const source = [];
+  letters.forEach((letter, i) => {
+    const n = normalize(letter);
+    for (let k = 0; k < n.length; k++) source.push(i);
+    normalized += n;
   });
 
-  const nodos = [];
-  let desde = 0;
-  for (let pos = normal.indexOf(termino); pos !== -1; pos = normal.indexOf(termino, pos + termino.length)) {
-    const inicio = origen[pos];
-    const fin = origen[pos + termino.length - 1] + 1;
+  const nodes = [];
+  let from = 0;
+  for (let pos = normalized.indexOf(term); pos !== -1; pos = normalized.indexOf(term, pos + term.length)) {
+    const start = source[pos];
+    const end = source[pos + term.length - 1] + 1;
 
-    if (inicio > desde) nodos.push(letras.slice(desde, inicio).join(""));
-    nodos.push(crear("mark", "", letras.slice(inicio, fin).join("")));
-    desde = fin;
+    if (start > from) nodes.push(letters.slice(from, start).join(""));
+    nodes.push(createElement("mark", "", letters.slice(start, end).join("")));
+    from = end;
   }
-  if (desde < letras.length) nodos.push(letras.slice(desde).join(""));
+  if (from < letters.length) nodes.push(letters.slice(from).join(""));
 
-  return nodos;
+  return nodes;
 }
 
 
 // Mensaje de lista sin resultados; si hay búsqueda, ofrece limpiarla.
-function listaVacia(mensaje, input, repintar) {
-  const li = crear("li", "empty", mensaje);
+function noResults(message, input, rerender) {
+  const item = createElement("li", "empty", message);
 
   if (input.value.trim()) {
-    li.append(boton("link-button", "Limpiar búsqueda", () => {
+    item.append(createButton("link-button", "Limpiar búsqueda", () => {
       input.value = "";
-      repintar();
+      rerender();
       input.focus();
     }));
   }
 
-  return li;
+  return item;
 }
 
 
 // Pinta una pestaña: filtra con su buscador, actualiza el total y el contador,
 // y muestra las tarjetas o el mensaje de lista vacía. Los ids del HTML siguen
-// el patrón `<nombre>`, `buscar-<nombre>`, `total-<nombre>` y `contador-<nombre>`.
-export function pintarLista({ nombre, elementos, campos, singular, plural, sinElementos, filas, repintar }) {
-  const lista = $(nombre);
-  const input = $(`buscar-${nombre}`);
-  const busqueda = input.value.trim();
-  const visibles = elementos.filter((e) => coincide(busqueda, ...campos(e)));
+// el patrón `<id>`, `buscar-<id>`, `total-<id>` y `contador-<id>`.
+export function renderList({ id, items, fields, singular, plural, emptyText, rows, rerender }) {
+  const list = $(id);
+  const input = $(`buscar-${id}`);
+  const query = input.value.trim();
+  const visible = items.filter((item) => matches(query, ...fields(item)));
 
-  lista.removeAttribute("aria-busy");
-  $(`total-${nombre}`).textContent = String(elementos.length);
-  $(`contador-${nombre}`).textContent = contadorTexto(visibles.length, elementos.length, singular, plural, busqueda);
+  list.removeAttribute("aria-busy");
+  $(`total-${id}`).textContent = String(items.length);
+  $(`contador-${id}`).textContent = counterText(visible.length, items.length, singular, plural, query);
 
-  if (!elementos.length) {
-    lista.replaceChildren(crear("li", "empty", sinElementos));
-  } else if (!visibles.length) {
-    lista.replaceChildren(listaVacia(`Ningún ${singular} coincide con «${busqueda}».`, input, repintar));
+  if (!items.length) {
+    list.replaceChildren(createElement("li", "empty", emptyText));
+  } else if (!visible.length) {
+    list.replaceChildren(noResults(`Ningún ${singular} coincide con «${query}».`, input, rerender));
   } else {
-    lista.replaceChildren(...filas(visibles, busqueda));
+    list.replaceChildren(...rows(visible, query));
   }
 }
 
 
 // Conecta un buscador: filtra al escribir; Esc vacía el campo (o quita el foco si ya está vacío).
-export function conectarBuscador(input, repintar) {
-  input.addEventListener("input", repintar);
+export function connectSearch(input, rerender) {
+  input.addEventListener("input", rerender);
 
   input.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
@@ -90,7 +90,7 @@ export function conectarBuscador(input, repintar) {
 
     if (input.value) {
       input.value = "";
-      repintar();
+      rerender();
     } else {
       input.blur();
     }

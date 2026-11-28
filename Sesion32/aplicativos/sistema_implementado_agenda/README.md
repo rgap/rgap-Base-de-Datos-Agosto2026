@@ -66,24 +66,24 @@ Para empezar de cero basta el pie «Reiniciar datos» de la aplicación.
 server.js            # inicia el servidor
 src/
   app.js             # atiende cada petición: interfaz, ruta de la API o error
-  estaticos.js       # sirve los archivos de public/
-  rutas.js           # tabla de rutas de la API
-  validacion.js      # reglas de la entrada
+  static.js          # sirve los archivos de public/
+  routes.js          # tabla de rutas de la API
+  validation.js      # reglas de la entrada
   db/
-    conexion.js      # pool de MySQL; traduce el SIGNAL del trigger a un error 400
-    contactos.js     # consultas de contacto
-    grupos.js        # consultas de grupo
-    pertenencias.js  # consultas de contacto_grupo
-    reinicio.js      # reinicio de datos
+    connection.js    # pool de MySQL; traduce el SIGNAL del trigger a un error 400
+    contacts.js      # consultas de contacto
+    groups.js        # consultas de grupo
+    memberships.js   # consultas de contacto_grupo
+    reset.js         # reinicio de datos
 public/
   index.html         # pestañas Contactos y Grupos, con sus diálogos
   css/style.css
   js/
     main.js          # punto de entrada de la página
-    contactos.js     # pestaña Contactos y su formulario ("Datos demo" incluido)
-    grupos.js        # pestaña Grupos y su formulario
-    pertenencias.js  # formulario "Poner en un grupo"
-    dialogos.js, busqueda.js, estado.js, pestanas.js, api.js, dom.js, texto.js
+    contacts.js      # pestaña Contactos y su formulario ("Datos demo" incluido)
+    groups.js        # pestaña Grupos y su formulario
+    memberships.js   # formulario "Poner en un grupo"
+    dialogs.js, search.js, state.js, tabs.js, api.js, dom.js, format.js
     reset.js         # pie "Reiniciar datos"
 specs/               # requisitos, modelos y esquema MySQL (tablas y triggers)
 package.json         # ejecución, dependencia mysql2 y versión de Node
