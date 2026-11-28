@@ -1,6 +1,6 @@
 -- Errores comunes en la agenda (MySQL).
 -- Antes ejecuta la práctica 1 (ejemplos/practicas/mysql/): modelo físico y registros.
--- En PowerShell, conéctate con .\mysql -u root -p agenda y pega una parte a la vez.
+-- En PowerShell, conéctate con mysql -u root -p agenda y pega una parte a la vez.
 
 -- ======================================================================
 -- 1. Un correo repetido: ya es de Ana Torres

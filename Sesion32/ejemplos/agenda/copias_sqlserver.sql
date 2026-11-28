@@ -3,7 +3,7 @@
 -- Ejecútalo por partes: selecciona una parte y pulsa Execute.
 
 -- ======================================================================
--- 1. Sacar la copia completa
+-- 1. Crear el backup
 -- ======================================================================
 
 -- Sin ruta, el archivo va a la carpeta Backup de SQL Server.
@@ -26,14 +26,13 @@ SELECT id, nombre FROM contacto;
 GO
 
 -- ======================================================================
--- 3. Volver a la copia
+-- 3. Restaurar la base de datos
 -- ======================================================================
 
--- Desde master y sin nadie conectado a la base.
+-- Desde master y sin otra pestaña conectada a la base de datos.
 USE master;
 GO
 
-ALTER DATABASE agenda SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
 RESTORE DATABASE agenda
 FROM DISK = 'agenda.bak'
 WITH REPLACE;
@@ -43,53 +42,41 @@ SELECT id, nombre FROM agenda.dbo.contacto;
 GO
 
 -- ======================================================================
--- 4. Las tres copias: completa, diferencial y del log
+-- 4. Los tres backups: completo, diferencial y del log
 -- ======================================================================
 
 -- La copia del log solo se puede con el modelo de recuperación FULL.
 ALTER DATABASE agenda SET RECOVERY FULL;
 GO
 
--- Domingo: la copia completa.
+-- La copia completa.
 BACKUP DATABASE agenda TO DISK = 'agenda_completa.bak' WITH INIT;
 GO
 
--- Lunes: Marco registra a Rosa. En la noche, la copia diferencial.
-INSERT INTO agenda.dbo.contacto (nombre, correo) VALUES (N'Rosa Paz', 'rosa@correo.pe');
+-- La copia diferencial: lo que cambió desde la completa.
 BACKUP DATABASE agenda TO DISK = 'agenda_diferencial.bak' WITH DIFFERENTIAL, INIT;
 GO
 
--- Martes: registra a Pedro. Una hora después, la copia del log.
-INSERT INTO agenda.dbo.contacto (nombre, correo) VALUES (N'Pedro Huamán', 'pedro@correo.pe');
+-- La copia del log: los cambios desde la última copia del log.
 BACKUP LOG agenda TO DISK = 'agenda_log.trn' WITH INIT;
 GO
 
 -- ======================================================================
--- 5. Volver en orden: completa, diferencial y log
+-- 5. Restaurar en orden: completo, diferencial y log
 -- ======================================================================
 
+-- Desde master y sin otra pestaña conectada a la base de datos.
 USE master;
 GO
 
-ALTER DATABASE agenda SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
-GO
-
 -- NORECOVERY: la base espera la siguiente copia. RECOVERY: queda lista para usarse.
+-- Completa
 RESTORE DATABASE agenda FROM DISK = 'agenda_completa.bak' WITH REPLACE, NORECOVERY;
+-- Diferencial
 RESTORE DATABASE agenda FROM DISK = 'agenda_diferencial.bak' WITH NORECOVERY;
+-- Log
 RESTORE LOG agenda FROM DISK = 'agenda_log.trn' WITH RECOVERY;
 GO
 
 SELECT nombre FROM agenda.dbo.contacto;
-GO
-
--- ======================================================================
--- 6. Monitoreo: ¿cuándo fue la última copia completa?
--- ======================================================================
-
--- msdb guarda la historia de las copias. type: D = completa, I = diferencial, L = log.
-SELECT database_name, MAX(backup_finish_date) AS ultima_completa
-FROM msdb.dbo.backupset
-WHERE type = 'D'
-GROUP BY database_name;
 GO
