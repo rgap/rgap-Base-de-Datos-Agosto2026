@@ -1,0 +1,10 @@
+{
+  "nombre": "Luis Ramos",
+  "telefono": "912345678",
+  "correo": null,
+  "es_favorito": false,
+  "fecha_registro": "2026-03-02",
+  "grupos": [
+    { "nombre": "Trabajo", "rol": "jefe" }
+  ]
+}

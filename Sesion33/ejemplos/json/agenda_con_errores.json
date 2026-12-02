@@ -1,0 +1,11 @@
+{
+  "contactos": [
+    // los contactos de Marco
+    { "id": 1, "nombre": "Ana Torres", "telefono": "987654321",
+      "es_favorito": True, "grupos": ["Familia", "Trabajo"] }
+    { "id": 2, "nombre": 'Luis Ramos', telefono: "912345678",
+      "es_favorito": false, "grupos": ["Trabajo" },
+    { "id": 3, "nombre": "Carla Díaz", "telefono": null,
+      "es_favorito": false, "grupos": ["Amigos"], }
+  ]
+}

@@ -1,0 +1,883 @@
+% Motor: XeLaTeX, fijado en .latexmkrc y en la receta del editor.
+\documentclass[aspectratio=169,10pt,c]{beamer}
+% Sin atajos de babel: así las comillas " del código se ven tal cual.
+\PassOptionsToPackage{es-noshorthands}{babel}
+
+\input{header.tex}
+\usepackage{colortbl}
+\usetikzlibrary{decorations.pathreplacing}
+
+\title{Base de Datos}
+\subtitle{Ciclo de vida de una base de datos, NoSQL y JSON}
+\date{Semana 17 - Sesión 33}
+\author{Rel Guzman}
+
+% Nombre de tabla, siempre en naranja
+\newcommand{\tbl}[1]{\textcolor{utpNaranja}{\texttt{#1}}}
+% Palabra reservada de SQL dentro de un bloque de código
+\newcommand{\kw}[1]{\textcolor{utpRojo}{\textbf{#1}}}
+% Comentario dentro de un bloque de código
+\newcommand{\com}[1]{\textcolor{utpGrisMedio}{#1}}
+% Texto de apoyo en gris
+\newcommand{\gris}[1]{\textcolor{utpGris}{#1}}
+% Insignia de práctica
+\newcommand{\ins}[1]{\tikz[baseline=-0.5ex]{\node[rounded corners=2pt,fill=utpRojo,text=white,
+  font=\bfseries\scriptsize,inner xsep=5pt,inner ysep=2.5pt] {#1};}}
+% Etiqueta oscura: nombre de un operador o de un gestor
+\newcommand{\etiqueta}[1]{\tikz[baseline=-0.5ex]{\node[rounded corners=2pt,fill=utpNegro,text=white,
+  font=\bfseries\scriptsize,inner xsep=6pt,inner ysep=3pt] {#1};}}
+% Número de paso
+\newcommand{\npieza}[1]{\tikz[baseline=-0.6ex]{\node[circle,fill=utpRojo,text=white,
+  font=\bfseries\scriptsize,inner sep=1.6pt,minimum size=4.2mm] {#1};}}
+% Celda o texto resaltado en rojo claro
+\newcommand{\mal}[1]{{\setlength{\fboxsep}{1.2pt}\colorbox{utpRojo!18}{#1}}}
+% Lo importante, resaltado en amarillo dentro de un bloque de código
+\newcommand{\dentro}[1]{{\setlength{\fboxsep}{1.5pt}\colorbox{yellow!45}{#1}}}
+% Fila de una tabla resaltada
+\newcommand{\fila}{\rowcolor{yellow!45}}
+\newcommand{\filagris}{\rowcolor{utpGrisClaro}}
+% Marcas de sí y no
+\newcommand{\si}{$\checkmark$}
+\newcommand{\no}{\textcolor{utpRojo}{$\times$}}
+% Bloques de código sobre fondo gris: normal, chico y mínimo
+\newsavebox{\sqlbuf}
+\newenvironment{sqlcode}[1][.86\textwidth]
+  {\begin{center}\begin{lrbox}{\sqlbuf}\begin{minipage}{#1}\ttfamily\footnotesize\vspace{6pt}\raggedright}
+  {\vspace{6pt}\end{minipage}\end{lrbox}\colorbox{utpGrisClaro}{\usebox{\sqlbuf}}\end{center}}
+\newenvironment{sqlchico}[1][.86\textwidth]
+  {\begin{center}\begin{lrbox}{\sqlbuf}\begin{minipage}{#1}\ttfamily\scriptsize\vspace{5pt}\raggedright}
+  {\vspace{5pt}\end{minipage}\end{lrbox}\colorbox{utpGrisClaro}{\usebox{\sqlbuf}}\end{center}}
+\newenvironment{sqlmini}[1][.86\textwidth]
+  {\begin{center}\begin{lrbox}{\sqlbuf}\begin{minipage}{#1}\ttfamily\fontsize{7}{8.3}\selectfont\vspace{4pt}\raggedright}
+  {\vspace{4pt}\end{minipage}\end{lrbox}\colorbox{utpGrisClaro}{\usebox{\sqlbuf}}\end{center}}
+\newenvironment{sqlmicro}[1][.86\textwidth]
+  {\begin{center}\begin{lrbox}{\sqlbuf}\begin{minipage}{#1}\ttfamily\fontsize{6.4}{7.5}\selectfont\vspace{4pt}\raggedright}
+  {\vspace{4pt}\end{minipage}\end{lrbox}\colorbox{utpGrisClaro}{\usebox{\sqlbuf}}\end{center}}
+% Ancho de una columna menos el borde del bloque de código
+\newcommand{\col}{\dimexpr\textwidth-2\fboxsep\relax}
+% Sangría dentro de un bloque de código
+\newcommand{\ind}{\hspace*{1.2em}}
+% Mensaje de error dentro de un bloque de código
+\newcommand{\err}[1]{\textcolor{utpRojo}{#1}}
+% Anatomía de una instrucción: cada pieza del código con su pregunta al lado
+\tikzset{
+  pieza/.style={fill=utpGrisClaro,font=\ttfamily\footnotesize,anchor=west,inner sep=5pt,
+    minimum height=0.62cm},
+  para/.style={font=\small,anchor=west,text=utpNegro}
+}
+\newcommand{\piezax}{7.6}
+\newcommand{\pieza}[3]{%
+  \node[pieza] at (0,#1) {#2};
+  \node[para] at (\piezax,#1) {\textcolor{utpRojo}{$\blacktriangleleft$}\ #3};}
+% Diapositiva de sección: una palabra bien grande
+\newcommand{\seccion}[2][1]{%
+\begin{frame}[plain]
+  \begin{tikzpicture}[remember picture,overlay]
+    \node[anchor=north east,inner sep=0pt]
+      at ([xshift=-10mm,yshift=-8mm]current page.north east)
+      {\includegraphics[width=43mm]{utp-logo.png}};
+    \node[anchor=center,inner sep=0pt] at (current page.center)
+      {\resizebox{100mm}{!}{\bfseries\color{utpNegro}#2}};
+    \ifnum#1=1
+    \node[anchor=north,inner sep=0pt] at ([yshift=-11mm]current page.center)
+      {\color{utpRojo}\rule{100mm}{1.6pt}};
+    \fi
+  \end{tikzpicture}
+\end{frame}}
+% Cabecera de columna dentro de una tabla en monoespaciado
+\newcommand{\cab}[1]{\normalfont\bfseries #1}
+% Resultado de una consulta: \res{columnas}{cabecera}{filas}
+\newcommand{\res}[3]{%
+  \centering{\scriptsize\color{utpGris}resultado}\\[3pt]
+  \footnotesize\ttfamily
+  \begin{tabular}{#1}
+  \toprule
+  #2 \\
+  \midrule
+  #3
+  \bottomrule
+  \end{tabular}}
+% Lo mismo, cuando debajo sigue más contenido del frame
+\newcommand{\resg}[3]{{\res{#1}{#2}{#3}\par}}
+% Tabla pequeña con su nombre arriba: \mini{nombre}{columnas}{cabecera}{filas}
+\newcommand{\mini}[4]{%
+  \begin{tabular}{@{}c@{}}
+  \tbl{#1}\\[3pt]
+  {\scriptsize\ttfamily
+  \begin{tabular}{#2}
+  \toprule
+  #3 \\
+  \midrule
+  #4
+  \bottomrule
+  \end{tabular}}
+  \end{tabular}}
+% Una tabla con título gris, alineada arriba: \tabla{título}{columnas}{cabecera}{filas}
+\newcommand{\tabla}[4]{%
+  \begin{tabular}[t]{@{}c@{}}
+  {\scriptsize\color{utpGris}#1}\\[3pt]
+  {\footnotesize\ttfamily
+  \begin{tabular}[t]{#2}
+  \toprule
+  #3 \\
+  \midrule
+  #4
+  \bottomrule
+  \end{tabular}}
+  \end{tabular}}
+% La pregunta del frame, en una caja naranja centrada
+\newcommand{\preg}[1]{{\centering\tikz\node[caja,cajanaranja,font=\normalsize,inner sep=6pt]{#1};\par}\vspace{4pt}}
+% Forma de lo que devuelve una consulta: celdas con borde
+\newcommand{\forma}[2]{{\ttfamily\footnotesize\renewcommand{\arraystretch}{1.25}%
+  \begin{tabular}{#1}\hline #2\end{tabular}}}
+% Estilos de los diagramas de esta sesión
+\tikzset{
+  codigo/.style={font=\ttfamily\footnotesize,inner sep=3pt},
+  sub/.style={codigo,draw=utpRojo,very thick,fill=yellow!45,rounded corners=2pt},
+  decision/.style={diamond,aspect=2.6,draw=utpRojo,very thick,fill=utpRojo!7,
+    font=\scriptsize,align=center,inner sep=1.5pt},
+  paso/.style={caja,font=\scriptsize,minimum height=.6cm,inner sep=4pt},
+  % Una instrucción en un diagrama de pasos y lo que queda debajo
+  inst/.style={draw=utpNegro,thick,rounded corners=1.5pt,fill=utpGrisClaro,font=\ttfamily\scriptsize,
+    minimum height=.8cm,minimum width=2.2cm,align=center,inner sep=3pt},
+  valor/.style={font=\footnotesize,align=center,text width=2.5cm},
+  carril/.style={font=\small\bfseries,anchor=east}
+}
+\newcommand{\rayo}{\tikz[baseline=-0.35ex]\fill[yellow!85!orange,draw=orange!70!black,line width=.3pt]
+  (0.07,0.17)--(-0.06,-0.01)--(0.01,-0.01)--(-0.04,-0.17)--(0.09,0.04)--(0.02,0.04)--cycle;}
+% Mensaje de error de Workbench o de SSMS, en rojo y en monoespaciado
+\newcommand{\errlinea}[1]{{\ttfamily\scriptsize\color{utpRojo}#1}}
+\newcommand{\bq}{\textasciigrave{}}
+\newcommand{\errchico}[1]{{\ttfamily\fontsize{6}{7}\selectfont\color{utpRojo}#1}}
+% Regla de un sistema del curso, citada de sus requisitos: \regla{sistema}{texto}
+\newlength{\reglaw}
+\newcommand{\regla}[2]{{\noindent\settowidth{\reglaw}{\etiqueta{#1}}\etiqueta{#1}\hspace{6pt}%
+  \begin{minipage}[t]{\dimexpr\linewidth-\reglaw-6pt\relax}\small\itshape «#2»\end{minipage}\par}}
+% Tabla pequeña con título gris, en letra chica: \tablita{título}{columnas}{cabecera}{filas}
+\newcommand{\tablita}[4]{%
+  \begin{tabular}[t]{@{}c@{}}
+  {\scriptsize\color{utpGris}#1}\\[2pt]
+  {\scriptsize\ttfamily
+  \begin{tabular}[t]{#2}
+  \toprule
+  #3 \\
+  \midrule
+  #4
+  \bottomrule
+  \end{tabular}}
+  \end{tabular}}
+% Base de datos y archivo, en los diagramas de copias
+\tikzset{
+  rbd/.style={cylinder,shape border rotate=90,aspect=0.25,draw=utpRojo!75,very thick,fill=utpRojo!7,
+              minimum width=2.2cm,minimum height=1.15cm,align=center,font=\ttfamily\scriptsize},
+  arch/.style={caja,font=\ttfamily\scriptsize,minimum height=0.95cm,minimum width=2.6cm,align=center},
+  ficha/.style={caja,align=center,execute at begin node={\hyphenpenalty=10000}}
+}
+% Clave de un objeto JSON
+\newcommand{\jk}[1]{\textcolor{utpNaranja}{"#1"}}
+% Colores de los elementos de JSON: texto, número, booleano, null, objeto y arreglo
+\definecolor{jTexto}{HTML}{2E7D32}
+\definecolor{jNum}{HTML}{1565C0}
+\definecolor{jBool}{HTML}{7B1FA2}
+\definecolor{jNull}{HTML}{8A8A8A}
+\definecolor{jArr}{HTML}{00838F}
+\newcommand{\jt}[1]{\textcolor{jTexto}{"#1"}}
+\newcommand{\jn}[1]{\textcolor{jNum}{#1}}
+\newcommand{\jb}[1]{\textcolor{jBool}{#1}}
+\newcommand{\jnull}{\textcolor{jNull}{null}}
+\newcommand{\jo}[1]{\textcolor{utpRojo}{\textbf{#1}}}
+\newcommand{\ja}[1]{\textcolor{jArr}{\textbf{#1}}}
+\begin{document}
+{\setbeamertemplate{footline}{}\maketitle}
+\begin{frame}[c]
+\begin{block}{Logro de la sesión}
+Al finalizar, podrás nombrar las etapas del \textbf{ciclo de vida} de una base de datos, distinguir las bases de datos \textbf{SQL} y \textbf{NoSQL}, leer y escribir \textbf{JSON}, y decidir cuándo conviene cada tipo de base de datos.
+\end{block}
+\end{frame}
+% =======================================================================
+% Revisión de la sesión anterior: usuarios, roles y permisos en SQL Server
+% ---------------------------------------------------------------------
+\begin{frame}{Revisión: conexión (login) y usuario en SQL Server}
+\small En SQL Server, entrar tiene \textbf{dos puertas}: la del servidor y la de cada base de datos.
+\vspace{0.1cm}
+\begin{center}
+\begin{tikzpicture}[b/.style={caja,font=\footnotesize,minimum width=2.6cm,minimum height=1cm,align=center},
+                    zona/.style={draw=utpGrisMedio,dashed,rounded corners,inner sep=8pt}]
+  \node[b,cajanaranja] (c) at (-0.9,0) {\textbf{SSMS}\\\scriptsize o la aplicación};
+  \node[b] (l) at (5.6,0) {\textbf{Conexión (login)}\\\scriptsize usuario: \texttt{aplicacion}};
+  \node[rbd,minimum width=3.2cm,minimum height=1.3cm] (u) at (9.1,0) {\normalfont base de datos: \texttt{agenda}\\[2pt]\normalfont\textbf{Usuario}\\\normalfont usuario: \texttt{aplicacion}};
+  \node[zona,fit=(c),label={[font=\scriptsize\bfseries,text=utpGris]above:CLIENTE}] {};
+  \node[zona,fit=(l)(u),label={[font=\scriptsize\bfseries,text=utpGris]above:SERVIDOR: SQL Server}] {};
+  \draw[flecha] ([xshift=8pt]c.east) -- node[above,font=\scriptsize]{usuario y contraseña} (l);
+  \draw[flecha] (l) -- (u);
+\end{tikzpicture}
+\end{center}
+\vspace{-0.1cm}
+\begin{columns}[T,onlytextwidth]
+\column{.52\textwidth}
+\begin{sqlmini}[\col]
+\com{-- 1. En el servidor: la conexión (login)}\\
+\kw{CREATE LOGIN} aplicacion\\
+\ind\kw{WITH PASSWORD} = 'aplicacion-2026';\\[3pt]
+\com{-- 2. En la base de datos: su usuario}\\
+\kw{USE} agenda;\\
+\kw{CREATE USER} aplicacion \kw{FOR LOGIN} aplicacion;
+\end{sqlmini}
+\column{.45\textwidth}
+\footnotesize
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}>{\bfseries}l>{\raggedright\arraybackslash}p{3.6cm}@{}}
+\toprule
+Conexión (login) & Entra al \textbf{servidor}. Tiene la contraseña. \\
+Usuario & Entra a \textbf{una} base de datos. Recibe los permisos. \\
+\bottomrule
+\end{tabular}\\[6pt]
+\scriptsize\gris{En MySQL, \texttt{CREATE USER} hace las dos cosas.}
+\end{columns}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{Revisión: probar como otro usuario, sin desconectarse}
+\small En SSMS, \texttt{EXECUTE AS} se pone en el lugar de otro usuario; \texttt{REVERT} vuelve a ti.
+\vspace{0.05cm}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\centering\etiqueta{Solo el login}\par\vspace{2pt}
+\begin{sqlmini}[\col]
+\kw{EXECUTE AS LOGIN} = 'aplicacion';\\
+\kw{USE} agenda;\\
+\kw{REVERT};
+\end{sqlmini}
+\vspace{-6pt}
+{\raggedright\errchico{Msg 916, Level 14, State 2\\The server principal "aplicacion" is not able to access the database "agenda" under the current security context.}\par}
+\vspace{4pt}
+\footnotesize\raggedright Pasa la puerta del \textbf{servidor}, pero no la de \texttt{agenda}: le falta el usuario.
+\column{.48\textwidth}
+\centering\etiqueta{Con usuario, sin permisos}\par\vspace{2pt}
+\begin{sqlmini}[\col]
+\kw{EXECUTE AS USER} = 'aplicacion';\\
+\kw{SELECT} nombre \kw{FROM} contacto;\\
+\kw{REVERT};
+\end{sqlmini}
+\vspace{-6pt}
+{\raggedright\errchico{Msg 229, Level 14, State 5\\The SELECT permission was denied on the object 'contacto', database 'agenda', schema 'dbo'.}\par}
+\vspace{4pt}
+\footnotesize\raggedright Entra a \texttt{agenda}, pero \textbf{no puede hacer nada}: le faltan los permisos.
+\end{columns}
+\vspace{0.05cm}
+\begin{center}
+\footnotesize
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}>{\bfseries}l>{\raggedright}p{4.3cm}>{\raggedright\arraybackslash}p{4.6cm}@{}}
+\toprule
+ & \bfseries Entra a\ldots & \bfseries Se crea con \\
+\midrule
+\texttt{LOGIN} & el \textbf{servidor} SQL Server & \texttt{CREATE LOGIN} \\
+\texttt{USER} & \textbf{una} base de datos: \texttt{agenda} & \texttt{CREATE USER \ldots{} FOR LOGIN \ldots} \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{Revisión: crear un usuario en MySQL y en SQL Server}
+\vspace{-0.1cm}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\centering\etiqueta{MySQL: un paso}\par\vspace{2pt}
+\begin{sqlmini}[\col]
+\kw{CREATE USER} 'aplicacion'@'localhost'\\
+\ind\kw{IDENTIFIED BY} 'aplicacion2026';
+\end{sqlmini}
+\column{.48\textwidth}
+\centering\etiqueta{SQL Server: dos pasos}\par\vspace{2pt}
+\begin{sqlmini}[\col]
+\kw{CREATE LOGIN} aplicacion\\
+\ind\kw{WITH PASSWORD} = 'aplicacion-2026';\\
+\kw{USE} agenda;\\
+\kw{CREATE USER} aplicacion \kw{FOR LOGIN} aplicacion;
+\end{sqlmini}
+\end{columns}
+\vspace{0.1cm}
+\begin{center}
+\footnotesize
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{@{}>{\bfseries\raggedright}p{2.8cm}>{\raggedright}p{4.6cm}>{\raggedright\arraybackslash}p{4.8cm}@{}}
+\toprule
+ & \bfseries MySQL & \bfseries SQL Server \\
+\midrule
+Entra al servidor & el usuario & el \texttt{LOGIN} \\
+Entra a la base de datos & el mismo usuario, si tiene permisos & un usuario \textbf{en cada} base de datos \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{Revisión: \texttt{GRANT}, \texttt{REVOKE} y \texttt{DENY}}
+\small El permiso de borrar contactos, para el usuario \texttt{aplicacion}:
+\vspace{0.2cm}
+\begin{center}
+\scriptsize
+\renewcommand{\arraystretch}{1.6}
+\begin{tabular}{@{}>{\bfseries}l>{\raggedright}p{1.6cm}>{\ttfamily\raggedright}p{4.6cm}>{\ttfamily\raggedright\arraybackslash}p{4.4cm}@{}}
+\toprule
+ & \bfseries Hace & \normalfont\bfseries MySQL & \normalfont\bfseries SQL Server \\
+\midrule
+\texttt{GRANT} & \textbf{da} & GRANT DELETE ON agenda.*\newline TO 'aplicacion'@'localhost'; & GRANT DELETE ON SCHEMA::dbo\newline TO aplicacion; \\
+\texttt{REVOKE} & \textbf{quita} & REVOKE DELETE ON agenda.*\newline FROM 'aplicacion'@'localhost'; & REVOKE DELETE ON SCHEMA::dbo\newline FROM aplicacion; \\
+\texttt{DENY} & \textbf{prohíbe} & \normalfont\gris{no existe} & DENY DELETE ON contacto\newline TO aplicacion; \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.2cm}
+\concepto{\texttt{DENY}, solo en SQL Server}{\small Prohíbe aunque otro permiso lo deje: con el \texttt{GRANT} y el \texttt{DENY} de arriba, \texttt{aplicacion} no puede borrar contactos.}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{\ins{Práctica 1} Un usuario con un rol, en SQL Server}
+\vspace{-0.1cm}
+\small\npieza{1}\ Crea la base de datos \texttt{agenda}: los dos scripts de \texttt{ejemplos/practicas/sqlserver/}, en orden.\\[2pt]
+\npieza{2}\ Abre \texttt{ejemplos/agenda/usuarios\_sqlserver.sql}, selecciona cada parte y pulsa \textbf{Execute}:
+\begin{columns}[T,onlytextwidth]
+\column{.5\textwidth}
+\begin{sqlmicro}[\col]
+\com{-- 1. El LOGIN y el usuario}\\
+\kw{CREATE LOGIN} supervisor\\
+\ind\kw{WITH PASSWORD} = 'supervisor-2026';\\
+\kw{USE} agenda;\\
+\kw{CREATE USER} supervisor \kw{FOR LOGIN} supervisor;\\[3pt]
+\com{-- 2. Un rol con su permiso}\\
+\kw{CREATE ROLE} lector;\\
+\kw{GRANT SELECT ON} contacto \kw{TO} lector;\\
+\kw{ALTER ROLE} lector \kw{ADD MEMBER} supervisor;\\[3pt]
+\com{-- 3. Probar como supervisor}\\
+\kw{EXECUTE AS USER} = 'supervisor';\\
+\kw{SELECT} nombre \kw{FROM} contacto;\\
+\kw{SELECT} nombre \kw{FROM} grupo;\\
+\kw{REVERT};
+\end{sqlmicro}
+\vspace{-0.3cm}
+\scriptsize\raggedright
+\si{} \texttt{contacto}: 3 filas, en \textbf{Results}.\\
+\no{} \texttt{grupo}, en \textbf{Messages}:\\
+\errchico{Msg 229, Level 14, State 5\\The SELECT permission was denied on the object 'grupo', database 'agenda', schema 'dbo'.}
+\column{.46\textwidth}
+\small\npieza{3}\ Mira el resultado en el \textbf{Object Explorer} (clic derecho, \textbf{Refresh}):
+\begin{sqlmicro}[\col]
+\normalfont
+\textbf{localhost}\\
+\ind Databases\\
+\ind\ind agenda\\
+\ind\ind\ind Security\\
+\ind\ind\ind\ind Users\\
+\ind\ind\ind\ind\ind \dentro{supervisor}\\
+\ind\ind\ind\ind Roles\\
+\ind\ind\ind\ind\ind Database Roles\\
+\ind\ind\ind\ind\ind\ind \dentro{lector}\\
+\ind Security\\
+\ind\ind Logins\\
+\ind\ind\ind \dentro{supervisor}
+\end{sqlmicro}
+\vspace{-0.15cm}
+\scriptsize\raggedright
+Clic derecho en \texttt{lector}, \textbf{Properties}: en \textbf{Members} está \texttt{supervisor}; en \textbf{Securables}, \texttt{contacto} con \textbf{Select}.
+\end{columns}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{Roles fijos de servidor}
+\small Son roles que \textbf{ya vienen} en SQL Server, para administrar \textbf{todo el servidor}. Se dan a un \texttt{LOGIN}.
+\vspace{0.25cm}
+\begin{center}
+\begin{tikzpicture}[f/.style={ficha,minimum height=1.6cm,text width=3.3cm,minimum width=3.6cm}]
+  \node[f] (a) at (0,0) {\texttt{\textbf{sysadmin}}\\[4pt]\footnotesize puede \textbf{todo}};
+  \node[f] (b) at (4.1,0) {\texttt{\textbf{securityadmin}}\\[4pt]\footnotesize crea logins y da permisos};
+  \node[f] (c) at (8.2,0) {\texttt{\textbf{dbcreator}}\\[4pt]\footnotesize crea y borra bases de datos};
+  \node[draw=utpGrisMedio,dashed,rounded corners,fit=(a)(b)(c),inner sep=8pt,
+        label={[font=\scriptsize\bfseries,text=utpGris]above:SERVIDOR: SQL Server}] {};
+\end{tikzpicture}
+\end{center}
+\vspace{0.3cm}
+\concepto{¿Y en MySQL?}{\small No trae roles fijos: los roles se crean con \texttt{CREATE ROLE}. El usuario \texttt{root} puede todo, como \texttt{sysadmin}.}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{Permisos por fila}
+\small Un permiso normal decide qué \textbf{tablas} ve un usuario. Un permiso por fila decide qué \textbf{filas} ve.
+\vspace{0.2cm}
+\begin{columns}[c,onlytextwidth]
+\column{.42\textwidth}
+\centering
+{\scriptsize\color{utpGris}la tabla \tbl{cita}, vista por \texttt{rosa}}\\[4pt]
+{\footnotesize\ttfamily
+\begin{tabular}{llc}
+\toprule
+\cab{cliente} & \cab{estilista} & \cab{hora} \\
+\midrule
+\fila Ana Torres & rosa & 09:00 \\
+\textcolor{utpGrisMedio}{Luis Ramos} & \textcolor{utpGrisMedio}{pedro} & \textcolor{utpGrisMedio}{09:00} \\
+\fila Carla Díaz & rosa & 10:30 \\
+\textcolor{utpGrisMedio}{Mario Vega} & \textcolor{utpGrisMedio}{pedro} & \textcolor{utpGrisMedio}{11:00} \\
+\bottomrule
+\end{tabular}}\\[6pt]
+\footnotesize Rosa ve \textbf{solo sus citas}.
+\column{.54\textwidth}
+\footnotesize
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{@{}>{\bfseries}l>{\raggedright\arraybackslash}p{4.9cm}@{}}
+\toprule
+SQL Server & \textbf{Sí}. Se llama \textit{Row-Level Security}: seguridad a nivel de fila. \\
+MySQL & \textbf{No}. \\
+\bottomrule
+\end{tabular}
+\end{columns}
+\vspace{0.4cm}
+\concepto{¿Para qué sirve?}{\small Todas las citas están en \textbf{una sola tabla}, pero cada estilista ve solo las suyas. La regla la cumple la base de datos, no cada aplicación.}
+\end{frame}
+% =======================================================================
+\seccion{Ciclo de vida}
+\begin{frame}{El ciclo de vida de una base de datos}
+\small Una base de datos no se escribe de una vez: pasa por \textbf{etapas}, desde la idea hasta que se usa.
+\vspace{0.05cm}
+\begin{center}
+\begin{tikzpicture}[e/.style={ficha,font=\scriptsize,text width=1.7cm,minimum width=1.95cm,minimum height=1.55cm,inner sep=3pt},
+                    q/.style={font=\scriptsize,text=utpGris,text width=2.1cm,align=center,execute at begin node={\hyphenpenalty=10000}}]
+  \node[e,cajanaranja] (r) at (0,0) {\textbf{Requisitos}\\[2pt]lo que pide Marco};
+  \node[e] (c) at (2.3,0) {\npieza{1}\\\textbf{Diseño\\conceptual}};
+  \node[e] (l) at (4.6,0) {\npieza{2}\\\textbf{Diseño lógico}};
+  \node[e] (f) at (6.9,0) {\npieza{3}\\\textbf{Diseño físico}};
+  \node[e] (p) at (9.2,0) {\npieza{4}\\\textbf{Pruebas y refinamiento}};
+  \node[e] (o) at (11.5,0) {\npieza{5}\\\textbf{Optimización}};
+  \foreach \a/\b in {r/c,c/l,l/f,f/p,p/o} \draw[flecha] (\a)--(\b);
+  \node[q,below=4pt of c] {entidades, atributos y relaciones};
+  \node[q,below=4pt of l] {tablas, columnas, tipos de dato, claves y reglas};
+  \node[q,below=4pt of f] {en el SQL de un gestor: tablas, vistas, funciones, procedimientos, triggers, usuarios y permisos};
+  \node[q,below=4pt of p] {\texttt{INSERT} y \texttt{SELECT} que intentan romper las reglas; pruebas manuales en la aplicación; corregir el diseño};
+  \node[q,below=4pt of o] {índices y consultas más rápidas};
+\end{tikzpicture}
+\end{center}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{El ciclo de vida de una base de datos}
+\small Una base de datos no se escribe de una vez: pasa por \textbf{etapas}, desde la idea hasta que se usa.
+\vspace{0.05cm}
+\begin{center}
+\begin{tikzpicture}[e/.style={ficha,font=\scriptsize,text width=1.7cm,minimum width=1.95cm,minimum height=1.55cm,inner sep=3pt},
+                    q/.style={font=\scriptsize,text=utpGris,text width=2.1cm,align=center,execute at begin node={\hyphenpenalty=10000}}]
+  \node[e,cajanaranja] (r) at (0,0) {\textbf{Requisitos}\\[2pt]lo que pide Marco};
+  \node[e] (c) at (2.3,0) {\npieza{1}\\\textbf{Diseño\\conceptual}};
+  \node[e] (l) at (4.6,0) {\npieza{2}\\\textbf{Diseño lógico}};
+  \node[e] (f) at (6.9,0) {\npieza{3}\\\textbf{Diseño físico}};
+  \node[e] (p) at (9.2,0) {\npieza{4}\\\textbf{Pruebas y refinamiento}};
+  \node[e] (o) at (11.5,0) {\npieza{5}\\\textbf{Optimización}};
+  \foreach \a/\b in {r/c,c/l,l/f,f/p,p/o} \draw[flecha] (\a)--(\b);
+  \draw[flecha,draw=utpRojo] (p.north) to[out=135,in=45] node[above,font=\scriptsize,text=utpRojo,align=center]{agregar vistas, funciones, procedimientos,\\triggers, usuarios y permisos} (f.north);
+  \node[q,below=4pt of c] {entidades, atributos y relaciones};
+  \node[q,below=4pt of l] {tablas, columnas, tipos de dato, claves y reglas};
+  \node[q,below=4pt of f] {en el SQL de un gestor: tablas};
+  \node[q,below=4pt of p] {\texttt{INSERT} y \texttt{SELECT} que intentan romper las reglas; pruebas manuales en la aplicación; corregir el diseño};
+  \node[q,below=4pt of o] {índices y consultas más rápidas};
+\end{tikzpicture}
+\end{center}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{En la agenda: un archivo por etapa}
+\small La agenda de Marco siguió las etapas. Cada una dejó un archivo en \texttt{aplicativos/sistema\_implementado\_agenda/specs/}:
+\vspace{0.1cm}
+\begin{center}
+\footnotesize
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}>{\bfseries}l>{\ttfamily}l>{\raggedright\arraybackslash}p{5.2cm}@{}}
+\toprule
+Etapa & \normalfont\bfseries Archivo & \bfseries Qué tiene \\
+\midrule
+Requisitos & 1\_context.md, 2\_requirements.md & El problema de Marco y sus reglas, en palabras. \\
+1. Conceptual & modelo\_conceptual.dbml & Las cosas y cómo se relacionan. \\
+2. Lógico & modelo\_logico.dbml & Tablas, claves y reglas, sin gestor. \\
+3. Físico & modelo\_fisico\_mysql.sql & El \texttt{CREATE TABLE} para MySQL. \\
+ & modelo\_fisico\_sqlserver.sql & El \texttt{CREATE TABLE} para SQL Server. \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.05cm}
+{\centering\small Las etapas 4 y 5 no dejan un modelo: se hacen con la base de datos \textbf{ya creada}.\par}
+\end{frame}
+% =======================================================================
+\seccion{SQL y NoSQL}
+\begin{frame}{Los mismos datos, guardados de dos formas}
+\small Ana Torres y sus dos grupos:
+\vspace{0.1cm}
+\begin{columns}[T,onlytextwidth]
+\column{.5\textwidth}
+\centering\etiqueta{SQL: en tablas}\par\vspace{6pt}
+\mini{contacto}{rl}{\cab{id} & \cab{nombre}}{1 & Ana Torres \\}\hspace{0.5cm}%
+\mini{grupo}{rl}{\cab{id} & \cab{nombre}}{1 & Familia \\ 2 & Trabajo \\}\\[6pt]
+\mini{contacto\_grupo}{rrl}{\cab{contacto\_id} & \cab{grupo\_id} & \cab{rol}}{1 & 1 & prima \\ 1 & 2 & compañera \\}\\[6pt]
+\footnotesize Repartida en \textbf{3 tablas}. Para verla junta: \texttt{JOIN}.
+\column{.46\textwidth}
+\centering\etiqueta{NoSQL: en un documento}\par\vspace{2pt}
+\begin{sqlmicro}[\col]
+\{\\
+\ind\jk{nombre}: "Ana Torres",\\
+\ind\jk{grupos}: [\\
+\ind\ind\{ \jk{nombre}: "Familia", \jk{rol}: "prima" \},\\
+\ind\ind\{ \jk{nombre}: "Trabajo", \jk{rol}: "compañera" \}\\
+\ind]\\
+\}
+\end{sqlmicro}
+\vspace{-0.1cm}
+\footnotesize Todo \textbf{junto}, en un solo documento.
+\end{columns}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{¿Qué es una base de datos NoSQL?}
+\small \textbf{NoSQL} (\textit{not only SQL}, «no solo SQL»): bases de datos que \textbf{no} guardan los datos en tablas con columnas fijas.
+\vspace{0.1cm}
+\begin{center}
+\footnotesize
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}>{\bfseries\raggedright}p{2.5cm}>{\raggedright}p{4.9cm}>{\raggedright\arraybackslash}p{4.9cm}@{}}
+\toprule
+ & SQL (relacional) & NoSQL \\
+\midrule
+Guarda en & Tablas: filas y columnas & Documentos, pares clave-valor, grafos o columnas \\
+Estructura & \textbf{Fija}: se define antes, con \texttt{CREATE TABLE} & \textbf{Flexible}: cada documento trae sus campos \\
+Se consulta con & SQL, el mismo lenguaje en todos & El lenguaje de cada gestor \\
+Gestores & MySQL, SQL Server, PostgreSQL, Oracle & MongoDB, Redis, Neo4j, Cassandra \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.05cm}
+\concepto{«No solo SQL», no «nada de SQL»}{\small No reemplaza a SQL: resuelve otros problemas. Muchas aplicaciones usan las dos.}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{Estructura fija o flexible}
+\small Marco quiere anotar la \textbf{empresa} y el \textbf{cargo} de Mario Vega. Ningún otro contacto los tiene.
+\vspace{0.2cm}
+\begin{columns}[T,onlytextwidth]
+\column{.47\textwidth}
+\centering\etiqueta{SQL: estructura fija}\par\vspace{8pt}
+{\scriptsize\ttfamily
+\begin{tabular}{l}
+\toprule
+\cab{nombre} \\
+\midrule
+Ana Torres \\
+Luis Ramos \\
+\mal{Mario Vega}\ \mal{Constructora Sol}\ \mal{Ingeniero} \no \\
+\bottomrule
+\end{tabular}}\\[8pt]
+\footnotesize\raggedright No hay columnas para la empresa ni el cargo: MySQL lo \textbf{rechaza}.
+\column{.49\textwidth}
+\centering\etiqueta{NoSQL: estructura flexible}\par\vspace{8pt}
+\begin{sqlmicro}[\col]
+\{ nombre: "Ana Torres" \}\\[3pt]
+\{ nombre: "Luis Ramos" \}\\[3pt]
+\{ nombre: "Mario Vega",\\
+\ind\dentro{empresa: "Constructora Sol", cargo: "Ingeniero"} \} \si
+\end{sqlmicro}
+\vspace{-0.1cm}
+\footnotesize\raggedright Cada documento trae \textbf{sus} campos: MongoDB lo \textbf{guarda}.
+\end{columns}
+\vspace{0.35cm}
+\concepto{La diferencia}{\small En SQL, todas las filas tienen \textbf{las mismas columnas}. En NoSQL, cada documento puede tener \textbf{campos distintos}.}
+\end{frame}
+% =======================================================================
+\seccion{Tipos de datos}
+\begin{frame}{Datos estructurados, semiestructurados y no estructurados}
+\vspace{-0.1cm}
+\begin{center}
+\begin{tikzpicture}[f/.style={ficha,minimum height=4.6cm,text width=3.65cm,minimum width=3.95cm,align=left,anchor=north}]
+  \node[f] at (0,0) {\textbf{Estructurados}\\[4pt]\footnotesize Siguen un formato \textbf{fijo}: todos tienen las mismas columnas.\\[6pt]
+    {\ttfamily\scriptsize\begin{tabular}{@{}rl@{}}\toprule\cab{id}&\cab{nombre}\\\midrule 1&Ana Torres\\2&Luis Ramos\\\bottomrule\end{tabular}}\\[6pt]
+    \scriptsize\gris{Una tabla, una hoja de cálculo, un \texttt{.csv}.}};
+  \node[f,cajanaranja] at (4.4,0) {\textbf{Semiestructurados}\\[4pt]\footnotesize Tienen \textbf{etiquetas} o claves, pero cada uno puede traer campos distintos.\\[6pt]
+    {\ttfamily\scriptsize\{ "nombre": "Mario Vega",\\\ \ "empresa": "Constructora Sol" \}}\\[6pt]
+    \scriptsize\gris{JSON, XML, un correo electrónico.}};
+  \node[f] at (8.8,0) {\textbf{No estructurados}\\[4pt]\footnotesize \textbf{Sin} campos: para saber qué dicen, hay que abrirlos y mirarlos.\\[6pt]
+    \scriptsize foto\_ana.jpg\\nota\_de\_voz.mp3\\contrato.pdf\\[6pt]
+    \scriptsize\gris{Fotos, audios, videos, documentos.}};
+\end{tikzpicture}
+\end{center}
+\vspace{0.05cm}
+\begin{center}
+\footnotesize
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}>{\bfseries}l l@{}}
+Se guardan en & una tabla SQL\qquad·\qquad un documento NoSQL\qquad·\qquad un archivo: la tabla guarda su \textbf{ruta} \\
+\end{tabular}
+\end{center}
+\end{frame}
+% =======================================================================
+\seccion{El formato JSON}
+\begin{frame}{JSON: \textit{JavaScript Object Notation}}
+\small Un \textbf{formato de texto} para escribir datos, que entienden las personas y los programas.
+\vspace{0.1cm}
+\begin{columns}[T,onlytextwidth]
+\column{.46\textwidth}
+\centering\etiqueta{ejemplos/json/contacto.json}\par\vspace{2pt}
+\begin{sqlmini}[\col]
+\jo{\{}\\
+\ind\jk{nombre}: \jt{Luis Ramos},\\
+\ind\jk{telefono}: \jt{912345678},\\
+\ind\jk{correo}: \jnull,\\
+\ind\jk{es\_favorito}: \jb{false},\\
+\ind\jk{fecha\_registro}: \jt{2026-03-02},\\
+\ind\jk{grupos}: \ja{[}\\
+\ind\ind\jo{\{} \jk{nombre}: \jt{Trabajo}, \jk{rol}: \jt{jefe} \jo{\}}\\
+\ind\ja{]}\\
+\jo{\}}
+\end{sqlmini}
+\column{.5\textwidth}
+\centering\etiqueta{Origen}\par\vspace{4pt}
+\begin{tikzpicture}[a/.style={circle,fill=utpRojo,minimum size=7pt,inner sep=0pt},
+                    anio/.style={font=\footnotesize\bfseries,anchor=east},
+                    t/.style={font=\scriptsize,anchor=west,text width=4.5cm,align=left,execute at begin node={\hyphenpenalty=10000}}]
+  \draw[very thick,utpGrisMedio] (0,0) -- (0,-2.6);
+  \node[a] at (0,0) {};    \node[anio] at (-0.2,0) {1995};   \node[t] at (0.2,0) {Nace \textbf{JavaScript}, el lenguaje de las páginas web.};
+  \node[a] at (0,-1.3) {}; \node[anio] at (-0.2,-1.3) {2001}; \node[t] at (0.2,-1.3) {\textbf{Douglas Crockford} propone JSON: escribir datos con la forma de los objetos de JavaScript.};
+  \node[a] at (0,-2.6) {}; \node[anio] at (-0.2,-2.6) {2013}; \node[t] at (0.2,-2.6) {Se vuelve \textbf{estándar}: ECMA-404. Hoy lo usan casi todos los lenguajes.};
+\end{tikzpicture}
+\end{columns}
+\vspace{0.2cm}
+\centering\etiqueta{Dónde aparece}\par\vspace{4pt}
+\begin{tikzpicture}[d/.style={ficha,font=\scriptsize,text width=2.65cm,minimum width=2.9cm,minimum height=.95cm}]
+  \node[d] at (0,0) {Entre el \textbf{navegador} y el \textbf{servidor}};
+  \node[d] at (3.2,0) {Configuración:\\\texttt{package.json}};
+  \node[d] at (6.4,0) {Documentos de \textbf{MongoDB}};
+  \node[d] at (9.6,0) {Columnas \texttt{JSON} en MySQL y SQL Server};
+\end{tikzpicture}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{Los elementos de JSON}
+\vspace{-0.1cm}
+\begin{columns}[c,onlytextwidth]
+\column{.44\textwidth}
+\begin{sqlchico}[\col]
+\jo{\{}\\
+\ind\jk{nombre}: \jt{Luis Ramos},\\
+\ind\jk{edad}: \jn{41},\\
+\ind\jk{es\_favorito}: \jb{false},\\
+\ind\jk{correo}: \jnull,\\
+\ind\jk{grupos}: \ja{[} \jt{Trabajo}, \jt{Amigos} \ja{]},\\
+\ind\jk{direccion}: \jo{\{} \jk{distrito}: \jt{Surco} \jo{\}}\\
+\jo{\}}
+\end{sqlchico}
+\column{.54\textwidth}
+\footnotesize
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}>{\bfseries\raggedright}p{2cm}>{\ttfamily}l>{\raggedright\arraybackslash}p{2.5cm}@{}}
+\toprule
+Elemento & \normalfont\bfseries Se escribe & \bfseries Ejemplo \\
+\midrule
+\textcolor{utpRojo}{Objeto} & \jo{\{} \ldots{} \jo{\}} & todo el contacto \\
+\textcolor{utpNaranja}{Clave} & \jk{clave}: valor & \texttt{\jk{edad}: \jn{41}} \\
+\textcolor{jTexto}{Texto} & \jt{\ldots} & \texttt{\jt{Luis Ramos}} \\
+\textcolor{jNum}{Número} & \jn{41}, \jn{24.5} & sin comillas \\
+\textcolor{jBool}{Booleano} & \jb{true}, \jb{false} & en minúscula \\
+\textcolor{jNull}{Vacío} & \jnull & no tiene correo \\
+\textcolor{jArr}{Arreglo} & \ja{[} \ldots, \ldots{} \ja{]} & una lista de grupos \\
+\bottomrule
+\end{tabular}
+\end{columns}
+\vspace{0.25cm}
+\concepto{Un valor puede ser otro objeto o un arreglo}{\small Por eso \texttt{direccion} lleva un \textcolor{utpRojo}{\textbf{objeto}} dentro y \texttt{grupos}, un \textcolor{jArr}{\textbf{arreglo}}: en JSON los datos se \textbf{anidan}.}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{Las reglas que más se olvidan}
+\vspace{-0.1cm}
+\begin{center}
+\footnotesize
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{@{}>{\raggedright}p{3.8cm}>{\ttfamily\raggedright}p{4.1cm}>{\ttfamily\raggedright\arraybackslash}p{4.1cm}@{}}
+\toprule
+\bfseries Regla & \normalfont\bfseries \no{} Mal & \normalfont\bfseries \si{} Bien \\
+\midrule
+Comillas \textbf{dobles} & \mal{'nombre'}: 'Luis Ramos' & "nombre": "Luis Ramos" \\
+La clave, entre comillas & \{ \mal{nombre}: "Luis Ramos" \} & \{ "nombre": "Luis Ramos" \} \\
+Sin coma después del último & \{ "nombre": "Luis Ramos"\mal{,} \} & \{ "nombre": "Luis Ramos" \} \\
+Sin comentarios & "edad": 41 \mal{// años} & "edad": 41 \\
+\texttt{true}, \texttt{false}, \texttt{null} en minúscula & "activo": \mal{True} & "activo": true \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{\ins{Práctica 2} Escribiendo JSON}
+\begin{columns}[c,onlytextwidth]
+\column{.39\textwidth}
+\small\raggedright
+\npieza{1}\ Abre en el navegador:\\[2pt]
+{\footnotesize\texttt{formatjsononline.com/json-playground}}\\[8pt]
+\npieza{2}\ Escribe a la derecha los contactos de la agenda de Marco. También está en:\\[1pt]
+{\scriptsize\texttt{ejemplos/json/agenda\_con\_errores.json}}\\[8pt]
+\npieza{3}\ El JSON tiene \textbf{7 errores}. La página marca cada uno con su línea: corrígelos hasta que diga que es válido.\\[8pt]
+\npieza{4}\ Agrega un cuarto contacto: Mario Vega, \texttt{"955111222"}, no favorito, en el grupo Trabajo.\\[10pt]
+\footnotesize\gris{Repasa las reglas de la lámina anterior.}
+\column{.59\textwidth}
+\begin{sqlmicro}[\col]
+\{\\
+\ind"contactos": [\\
+\hspace*{2.2em}// los contactos de Marco\\
+\hspace*{2.2em}\{ "id": 1, "nombre": "Ana Torres", "telefono": "987654321",\\
+\hspace*{3.2em}"es\_favorito": True, "grupos": ["Familia", "Trabajo"] \}\\
+\hspace*{2.2em}\{ "id": 2, "nombre": 'Luis Ramos', telefono: "912345678",\\
+\hspace*{3.2em}"es\_favorito": false, "grupos": ["Trabajo" \},\\
+\hspace*{2.2em}\{ "id": 3, "nombre": "Carla Díaz", "telefono": null,\\
+\hspace*{3.2em}"es\_favorito": false, "grupos": ["Amigos"], \}\\
+\ind]\\
+\}
+\end{sqlmicro}
+\end{columns}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{La agenda ya usa JSON}
+\vspace{-0.1cm}
+\begin{center}
+\begin{tikzpicture}[b/.style={caja,font=\footnotesize,text width=2.6cm,minimum height=1.05cm,align=center},
+                    zona/.style={draw=utpGrisMedio,dashed,rounded corners,inner sep=7pt}]
+  \node[b] (n) at (0,0) {\textbf{Navegador}\\\scriptsize la página};
+  \node[b,cajanaranja] (s) at (5.6,0) {\textbf{Servidor}\\\scriptsize Node.js};
+  \node[rbd,minimum height=1cm] (m) at (10.4,0) {agenda\\\normalfont 3 tablas};
+  \draw[flecha] ([yshift=2.5mm]n.east) -- node[above,font=\ttfamily\scriptsize]{GET /api/contactos} ([yshift=2.5mm]s.west);
+  \draw[flecha,draw=utpRojo] ([yshift=-2.5mm]s.west) -- node[below,font=\scriptsize,text=utpRojo]{JSON} ([yshift=-2.5mm]n.east);
+  \draw[flechavuelta] (s) -- node[above,font=\ttfamily\scriptsize]{SELECT} (m);
+\end{tikzpicture}
+\end{center}
+\vspace{-0.1cm}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\begin{sqlmicro}[\col]
+[\\
+\ind\{\\
+\ind\ind\jk{id}: 1,\\
+\ind\ind\jk{nombre}: "Ana Torres",\\
+\ind\ind\jk{telefono}: "987654321",\\
+\ind\ind\jk{correo}: "ana@correo.pe",\\
+\ind\ind\jk{es\_favorito}: true,\\
+\ind\ind\jk{fecha\_registro}: "2026-01-15",\\
+\ind\ind\jk{grupos}: [\\
+\ind\ind\ind\{ \jk{id}: 1, \jk{nombre}: "Familia", \jk{color}: "rojo", \jk{rol}: "prima" \},\\
+\ind\ind\ind\{ \jk{id}: 2, \jk{nombre}: "Trabajo", \jk{color}: "azul", \jk{rol}: "compañera" \}\\
+\ind\ind]\\
+\ind\},\\
+\ind\ldots\\
+]
+\end{sqlmicro}
+\column{.48\textwidth}
+\small\raggedright
+\vspace{0.2cm}
+La base de datos guarda \textbf{tablas}. El servidor las junta y envía \textbf{un JSON} con cada contacto y sus grupos dentro.\\[8pt]
+El navegador lee el JSON y dibuja la lista.\\[10pt]
+\scriptsize\gris{Con la aplicación de \texttt{aplicativos/sistema\_implementado\_agenda} en marcha, ábrelo en \texttt{http://localhost:3000/api/contactos}.}
+\end{columns}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{¿Este JSON sería una base de datos?}
+\begin{columns}[T,onlytextwidth]
+\column{.47\textwidth}
+\centering\etiqueta{ejemplos/json/agenda.json}\par\vspace{2pt}
+\begin{sqlmicro}[\col]
+\{\\
+\ind\jk{contactos}: [\\
+\ind\ind\{ \jk{id}: 1, \jk{nombre}: "Ana Torres",\\
+\ind\ind\ind\jk{correo}: "ana@correo.pe", \ldots{} \},\\
+\ind\ind\{ \jk{id}: 2, \jk{nombre}: "Luis Ramos",\\
+\ind\ind\ind\jk{correo}: null, \ldots{} \},\\
+\ind\ind\{ \jk{id}: 3, \jk{nombre}: "Carla Díaz",\\
+\ind\ind\ind\jk{correo}: "carla@correo.pe", \ldots{} \}\\
+\ind]\\
+\}
+\end{sqlmicro}
+\vspace{-0.1cm}
+\small Guarda los contactos de Marco, con sus grupos.
+\column{.49\textwidth}
+
+\footnotesize
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}>{\raggedright}p{1.85cm}>{\raggedright}p{2cm}>{\raggedright\arraybackslash}p{1.95cm}@{}}
+\toprule
+ & \bfseries agenda.json & \bfseries Un gestor \\
+\midrule
+Guarda datos & \si & \si \\
+Reglas & \no{} nadie lo impide & \si{} \texttt{UNIQUE}: error 1062 \\
+A la vez & \no{} el último que guarda pisa al otro & \si{} transacciones \\
+Permisos & \no{} quien lo abre, ve todo & \si{} usuarios y \texttt{GRANT} \\
+Buscar & \no{} se lee todo el archivo & \si{} índices \\
+\bottomrule
+\end{tabular}
+\end{columns}
+\vspace{0.15cm}
+\concepto{Guarda datos, pero no es un gestor}{\small JSON es un \textbf{formato} para escribir datos. Una base de datos necesita además un \textbf{gestor} que la cuide. MongoDB guarda documentos con forma de JSON, y sí es una base de datos.}
+\end{frame}
+% =======================================================================
+\seccion{¿SQL o NoSQL?}
+\begin{frame}{Usos de SQL y usos de NoSQL}
+\vspace{-0.1cm}
+\begin{center}
+\footnotesize
+\renewcommand{\arraystretch}{1.3}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{@{}>{\raggedright}p{4.9cm}>{\bfseries\raggedright}p{2.4cm}>{\raggedright\arraybackslash}p{5cm}@{}}
+\toprule
+\bfseries Caso & \bfseries Conviene & \bfseries Por qué \\
+\midrule
+Ventas, pagos, entradas de la feria & SQL & Transacciones: no se vende la misma entrada dos veces. \\
+Citas de la peluquería, planillas, notas & SQL & Datos con la misma forma y reglas estrictas. \\
+\midrule
+Catálogo: polos con talla, tazas con capacidad & NoSQL: documentos & Cada producto trae campos distintos. \\
+Sesión iniciada, carrito, caché & NoSQL: clave-valor & Se lee miles de veces por segundo, por su clave. \\
+Red de amigos, recomendaciones & NoSQL: grafos & Lo importante son las relaciones. \\
+Lecturas de sensores, registros (\textit{logs}) & NoSQL: columnas & Millones de filas que casi no se cambian. \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.05cm}
+\concepto{Regla práctica}{\small Si los datos tienen \textbf{la misma forma} y los errores \textbf{cuestan dinero}: SQL. Si la forma \textbf{cambia} mucho o el volumen es \textbf{enorme}: NoSQL.}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}[plain]
+  \begin{tikzpicture}[remember picture,overlay]
+    \node[anchor=north west,font=\bfseries\fontsize{24}{28}\selectfont]
+      at ([xshift=12mm,yshift=-9mm]current page.north west) {Preguntas};
+    \node[anchor=north east,inner sep=0pt]
+      at ([xshift=-10mm,yshift=-8mm]current page.north east)
+      {\includegraphics[width=43mm]{utp-logo.png}};
+    \node[anchor=center,inner sep=0pt]
+      at ([yshift=-5mm]current page.center)
+      {\includegraphics[width=78mm]{preguntas-ilustracion.png}};
+  \end{tikzpicture}
+\end{frame}
+\begin{frame}{Cierre}
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{>{\raggedright\bfseries}p{3.4cm}>{\raggedright\arraybackslash}p{9.6cm}}
+\toprule
+Ciclo de vida & Conceptual (qué cosas), lógico (tablas y claves), físico (el SQL del gestor), pruebas y refinamiento, optimización. Se vuelve atrás cuando algo cambia. \\
+SQL y NoSQL & Tablas con estructura fija, o documentos, clave-valor, grafos y columnas, con estructura flexible. \\
+Tipos de datos & Estructurados (tablas), semiestructurados (JSON, XML) y no estructurados (fotos, audios). \\
+JSON & Objetos \texttt{\{\}}, pares \texttt{"clave": valor}, arreglos \texttt{[]}, texto, números, \texttt{true}, \texttt{false} y \texttt{null}. Es un formato, no un gestor. \\
+¿SQL o NoSQL? & SQL para datos con la misma forma y transacciones; NoSQL para formas que cambian o volúmenes enormes. Muchas veces, los dos. \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{frame}
+
+\begin{frame}{Referencias}
+\footnotesize
+\begin{itemize}\setlength\itemsep{7pt}
+\item Silberschatz, A., Korth, H. F., \& Sudarshan, S. (2014). \textit{Fundamentos de bases de datos} (6.ª ed.). McGraw-Hill.
+\item Elmasri, R., \& Navathe, S. B. (2016). \textit{Fundamentals of Database Systems} (7.ª ed.). Pearson.
+\item ECMA International. \href{https://ecma-international.org/publications-and-standards/standards/ecma-404/}{\textit{ECMA-404: The JSON data interchange syntax}}.
+\item Microsoft. Transact-SQL: \href{https://learn.microsoft.com/sql/t-sql/statements/deny-transact-sql}{\textit{DENY}}, \href{https://learn.microsoft.com/sql/relational-databases/security/authentication-access/database-level-roles}{\textit{Database-level roles}} y \href{https://learn.microsoft.com/sql/relational-databases/json/json-data-sql-server}{\textit{JSON data in SQL Server}}.
+\item Oracle. MySQL Reference Manual: \href{https://dev.mysql.com/doc/refman/8.4/en/json.html}{\textit{The JSON Data Type}}.
+\item MongoDB. \href{https://www.mongodb.com/docs/manual/introduction/}{\textit{Introduction to MongoDB}}.
+\end{itemize}
+\end{frame}
+% Cierre UTP
+{
+  \setbeamertemplate{background canvas}{%
+    \includegraphics[width=\paperwidth,height=\paperheight]{gracias-final.pdf}%
+  }
+  \setbeamertemplate{footline}{}
+  \begin{frame}[plain]
+  \end{frame}
+}
+
+\end{document}

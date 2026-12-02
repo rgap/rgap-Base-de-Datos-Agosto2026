@@ -1,0 +1,35 @@
+{
+  "contactos": [
+    {
+      "id": 1,
+      "nombre": "Ana Torres",
+      "telefono": "987654321",
+      "correo": "ana@correo.pe",
+      "es_favorito": true,
+      "grupos": [
+        { "nombre": "Familia", "rol": "prima" },
+        { "nombre": "Trabajo", "rol": "compañera" }
+      ]
+    },
+    {
+      "id": 2,
+      "nombre": "Luis Ramos",
+      "telefono": "912345678",
+      "correo": null,
+      "es_favorito": false,
+      "grupos": [
+        { "nombre": "Trabajo", "rol": "jefe" }
+      ]
+    },
+    {
+      "id": 3,
+      "nombre": "Carla Díaz",
+      "telefono": null,
+      "correo": "carla@correo.pe",
+      "es_favorito": false,
+      "grupos": [
+        { "nombre": "Amigos", "rol": null }
+      ]
+    }
+  ]
+}
