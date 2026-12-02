@@ -1,5 +1,6 @@
-// Validación de la entrada de la API. Cada función devuelve { error } con el
-// motivo, o { data } ya normalizados (textos recortados, vacíos como null).
+// Validación de la entrada de la API. Cada función recibe el cuerpo JSON de la
+// petición (undefined si no hay) y devuelve { error } con el motivo, o { data }
+// ya normalizados (textos recortados, vacíos como null).
 // La base vuelve a exigir estas reglas con sus restricciones y triggers.
 
 const COLORS = ["rojo", "verde", "azul", "gris"];
@@ -16,7 +17,7 @@ const isValidDate = (date) =>
 
 
 // Contacto (Reglas 1 a 3).
-export function validateContact(body) {
+export function validateContact(body = {}) {
   const name = cleanText(body.nombre);
   const phone = cleanText(body.telefono);
   const email = cleanText(body.correo)?.toLowerCase() ?? null;
@@ -38,7 +39,7 @@ export function validateContact(body) {
 
 
 // Grupo (Regla 4).
-export function validateGroup(body) {
+export function validateGroup(body = {}) {
   const name = cleanText(body.nombre);
   const color = cleanText(body.color);
 
@@ -51,7 +52,7 @@ export function validateGroup(body) {
 
 
 // Pertenencia de un contacto a un grupo (Regla 5).
-export function validateMembership(body) {
+export function validateMembership(body = {}) {
   const { contacto_id, grupo_id } = body;
   const role = cleanText(body.rol);
 

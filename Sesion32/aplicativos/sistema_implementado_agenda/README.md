@@ -19,7 +19,7 @@ brew services start mysql
    npm run db:crear      # crea la base agenda y aplica specs/modelo_fisico_mysql.sql
    ```
 
-2. Instalar la dependencia (`mysql2`) e iniciar:
+2. Instalar las dependencias (`express` y `mysql2`) e iniciar:
 
    ```bash
    npm install
@@ -63,30 +63,23 @@ Para empezar de cero basta el pie «Reiniciar datos» de la aplicación.
 ## Estructura
 
 ```text
-server.js            # inicia el servidor
+app.js               # servidor Express: interfaz, rutas de la API y errores
 src/
-  app.js             # atiende cada petición: interfaz, ruta de la API o error
-  static.js          # sirve los archivos de public/
-  routes.js          # tabla de rutas de la API
+  database.js        # conexión a MySQL y consultas; traduce el SIGNAL del trigger a un error 400
   validation.js      # reglas de la entrada
-  db/
-    connection.js    # pool de MySQL; traduce el SIGNAL del trigger a un error 400
-    contacts.js      # consultas de contacto
-    groups.js        # consultas de grupo
-    memberships.js   # consultas de contacto_grupo
-    reset.js         # reinicio de datos
 public/
   index.html         # pestañas Contactos y Grupos, con sus diálogos
   css/style.css
   js/
     main.js          # punto de entrada de la página
+    data.js          # llamadas a la API y datos cargados
     contacts.js      # pestaña Contactos y su formulario ("Datos demo" incluido)
     groups.js        # pestaña Grupos y su formulario
     memberships.js   # formulario "Poner en un grupo"
-    dialogs.js, search.js, state.js, tabs.js, api.js, dom.js, format.js
+    ui.js            # ayudas: textos, avisos, buscadores y diálogos
     reset.js         # pie "Reiniciar datos"
 specs/               # requisitos, modelos y esquema MySQL (tablas y triggers)
-package.json         # ejecución, dependencia mysql2 y versión de Node
+package.json         # ejecución, dependencias (express, mysql2) y versión de Node
 ```
 
 ## API

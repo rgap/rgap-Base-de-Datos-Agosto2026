@@ -1,13 +1,11 @@
-// Pestaña Contactos (Historias 1, 2, 3 y 6): tarjetas, favorito y formulario
-// de alta, edición y eliminación.
-import { api } from "./api.js";
-import { connectFormDialog } from "./dialogs.js";
-import { colorDot, createButton, createElement, sectionHeading, toast } from "./dom.js";
-import { countLabel, formatDate, initials } from "./format.js";
+// Pestaña Contactos (Historias 1, 2, 5 y 7): tarjetas, favorito y formulario de
+// alta, edición y eliminación.
+import { api, load, state } from "./data.js";
 import { openMembershipForm } from "./memberships.js";
-import { highlight, renderList } from "./search.js";
-import { load, state } from "./state.js";
-import { showTab } from "./tabs.js";
+import {
+  $, colorDot, confirmDelete, connectForm, connectSearch, countLabel, escapeHtml, formatDate, highlight,
+  initials, matches, openForm, showList, toast,
+} from "./ui.js";
 
 // Ejemplos para "Datos demo": se usa el primero que aún no esté en la agenda.
 const DEMO_CONTACTS = [
@@ -17,100 +15,85 @@ const DEMO_CONTACTS = [
   { nombre: "Diego Vargas", telefono: "966778899", correo: "diego@correo.pe" },
 ];
 
-
-// ---------- Tarjetas ----------
-
-// Un dato del contacto: teléfono o correo, con la búsqueda resaltada.
-function contactDetail(icon, value, emptyText, query) {
-  if (!value) return createElement("span", "", emptyText);
-
-  const span = createElement("span");
-  span.append(`${icon} `, ...highlight(value, query));
-  return span;
-}
-
-// Los grupos del contacto como chips (con su rol), más el chip "+ Grupo".
-function groupChips(contact) {
-  const chips = createElement("ul", "chips");
-  chips.setAttribute("aria-label", `Grupos de ${contact.nombre}`);
-
-  chips.append(...contact.grupos.map((group) => {
-    const chip = createElement("li", "chip");
-    chip.append(colorDot(group.color), group.nombre);
-    if (group.rol) chip.append(createElement("em", "", group.rol));
-    return chip;
-  }));
-
-  const addItem = createElement("li");
-  addItem.append(createButton("chip chip-add", "+ Grupo",
-    () => openMembershipForm({ contactId: contact.id }), `Poner a ${contact.nombre} en un grupo`));
-  chips.append(addItem);
-
-  return chips;
-}
-
-// Una tarjeta de contacto, en una fila: avatar | nombre y datos | grupos | acciones.
-function contactCard(contact, query) {
-  const avatar = createElement("span", `avatar tono-${contact.id % 5}`, initials(contact.nombre));
-  avatar.setAttribute("aria-hidden", "true");
-
-  const name = createElement("strong", "contact-name");
-  name.replaceChildren(...highlight(contact.nombre, query));
-
-  const details = createElement("p", "contact-data");
-  details.append(
-    contactDetail("☎", contact.telefono, "Sin teléfono", query),
-    contactDetail("✉", contact.correo, "Sin correo", query),
-    createElement("span", "", `Desde ${formatDate(contact.fecha_registro)}`),
-  );
-
-  const body = createElement("div", "contact-body");
-  body.append(name, details);
-
-  const editButton = createButton("link-button", "Editar", () => openContactForm(contact), `Editar a ${contact.nombre}`);
-  const star = createButton("star", "★", () => toggleFavorite(contact, star),
-    `${contact.nombre}: ${contact.es_favorito ? "quitar de favoritos" : "marcar como favorito"}`);
-  star.setAttribute("aria-pressed", String(contact.es_favorito));
-
-  const actions = createElement("div", "contact-actions");
-  actions.append(editButton, star);
-
-  const card = createElement("li", "card contact");
-  card.append(avatar, body, groupChips(contact), actions);
-  return card;
-}
-
-// Favoritos primero; si hay favoritos, cada bloque lleva su título.
-function contactRows(visible, query) {
-  const favorites = visible.filter((c) => c.es_favorito);
-  const others = visible.filter((c) => !c.es_favorito);
-  const rows = [];
-
-  if (favorites.length) rows.push(sectionHeading("Favoritos"));
-  rows.push(...favorites.map((c) => contactCard(c, query)));
-
-  if (favorites.length && others.length) rows.push(sectionHeading("Todos los contactos"));
-  rows.push(...others.map((c) => contactCard(c, query)));
-
-  return rows;
-}
+const list = $("contactos");
+const search = $("buscar-contactos");
 
 
 // ---------- Lista ----------
 
-// Búsqueda por nombre, teléfono o correo.
+// Pinta la pestaña; el buscador filtra por nombre, teléfono o correo.
+// Favoritos primero; si hay favoritos, cada bloque lleva su título.
 export function renderContacts() {
-  renderList({
+  const query = search.value.trim();
+  const visible = state.contacts.filter((c) => matches(query, c.nombre, c.telefono, c.correo));
+  const favorites = visible.filter((c) => c.es_favorito);
+  const others = visible.filter((c) => !c.es_favorito);
+
+  let html = "";
+  if (favorites.length) html += sectionHeading("Favoritos");
+  html += favorites.map((c) => contactCard(c, query)).join("");
+  if (favorites.length && others.length) html += sectionHeading("Todos los contactos");
+  html += others.map((c) => contactCard(c, query)).join("");
+
+  showList({
     id: "contactos",
-    items: state.contacts,
-    fields: (c) => [c.nombre, c.telefono, c.correo],
+    total: state.contacts.length,
+    visible: visible.length,
+    query,
     singular: "contacto",
     plural: "contactos",
     emptyText: "Todavía no hay contactos. Crea el primero con «Nuevo contacto».",
-    rows: contactRows,
-    rerender: renderContacts,
+    html,
   });
 }
+
+const sectionHeading = (text) => `<li class="seccion"><h3 class="seccion-titulo">${text}</h3></li>`;
+
+// Una tarjeta de contacto, en una fila: avatar | nombre y datos | grupos | acciones.
+function contactCard(contact, query) {
+  const name = escapeHtml(contact.nombre);
+
+  const groups = contact.grupos.map((group) => `
+    <li class="chip">${colorDot(group.color)}${escapeHtml(group.nombre)}${group.rol ? `<em>${escapeHtml(group.rol)}</em>` : ""}</li>`).join("");
+
+  return `
+    <li class="card contact" data-id="${contact.id}">
+      <span class="avatar tono-${contact.id % 5}" aria-hidden="true">${escapeHtml(initials(contact.nombre))}</span>
+      <div class="contact-body">
+        <strong class="contact-name">${highlight(contact.nombre, query)}</strong>
+        <p class="contact-data">
+          <span>${contact.telefono ? `☎ ${highlight(contact.telefono, query)}` : "Sin teléfono"}</span>
+          <span>${contact.correo ? `✉ ${highlight(contact.correo, query)}` : "Sin correo"}</span>
+          <span>Desde ${formatDate(contact.fecha_registro)}</span>
+        </p>
+      </div>
+      <ul class="chips" aria-label="Grupos de ${name}">
+        ${groups}
+        <li><button class="chip chip-add" type="button" data-action="grupo" aria-label="Poner a ${name} en un grupo">+ Grupo</button></li>
+      </ul>
+      <div class="contact-actions">
+        <button class="link-button" type="button" data-action="editar" aria-label="Editar a ${name}">Editar</button>
+        <button class="star" type="button" data-action="favorito" aria-pressed="${contact.es_favorito}"
+          aria-label="${name}: ${contact.es_favorito ? "quitar de favoritos" : "marcar como favorito"}">★</button>
+      </div>
+    </li>`;
+}
+
+// Botones de cada tarjeta: Editar, + Grupo y la estrella de favorito.
+list.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-action]");
+  const card = button?.closest(".card");
+  if (!card) return;
+
+  const contact = state.contacts.find((c) => c.id === Number(card.dataset.id));
+  const action = button.dataset.action;
+
+  if (action === "editar") openContactForm(contact);
+  if (action === "grupo") openMembershipForm({ contactId: contact.id });
+  if (action === "favorito") toggleFavorite(contact, button);
+});
+
+connectSearch(search, list, renderContacts);
 
 async function toggleFavorite(contact, star) {
   star.disabled = true;
@@ -127,53 +110,57 @@ async function toggleFavorite(contact, star) {
 
 // ---------- Formulario ----------
 
-export const openContactForm = connectFormDialog({
-  id: "dialogo-contacto",
-  titles: { create: "Nuevo contacto", edit: "Editar contacto" },
+let editing = null; // contacto que se edita; null al registrar uno nuevo
 
-  demo(form) {
-    const used = new Set(state.contacts.flatMap((c) => [c.nombre, c.correo]));
-    const example = DEMO_CONTACTS.find((e) => !used.has(e.nombre) && !used.has(e.correo)) ?? DEMO_CONTACTS.at(-1);
+const form = connectForm("dialogo-contacto", { demo, save, remove });
 
-    form.nombre.value = example.nombre;
-    form.telefono.value = example.telefono;
-    form.correo.value = example.correo;
-    form.es_favorito.checked = Boolean(example.es_favorito);
-  },
+// Sin contacto, el formulario registra uno nuevo; con contacto, muestra sus datos.
+export function openContactForm(contact = null) {
+  editing = contact;
+  openForm(form, contact, { titles: { create: "Nuevo contacto", edit: "Editar contacto" } });
 
-  fill(form, contact) {
-    if (!contact) return;
+  if (!contact) return;
+  form.nombre.value = contact.nombre;
+  form.telefono.value = contact.telefono ?? "";
+  form.correo.value = contact.correo ?? "";
+  form.es_favorito.checked = contact.es_favorito;
+}
 
-    form.nombre.value = contact.nombre;
-    form.telefono.value = contact.telefono ?? "";
-    form.correo.value = contact.correo ?? "";
-    form.es_favorito.checked = contact.es_favorito;
-  },
+function demo() {
+  const used = new Set(state.contacts.flatMap((c) => [c.nombre, c.correo]));
+  const example = DEMO_CONTACTS.find((e) => !used.has(e.nombre) && !used.has(e.correo)) ?? DEMO_CONTACTS.at(-1);
 
-  async submit(form, contact) {
-    const data = {
-      nombre: form.nombre.value,
-      telefono: form.telefono.value,
-      correo: form.correo.value,
-      es_favorito: form.es_favorito.checked,
-    };
+  form.nombre.value = example.nombre;
+  form.telefono.value = example.telefono;
+  form.correo.value = example.correo;
+  form.es_favorito.checked = Boolean(example.es_favorito);
+}
 
-    if (contact) {
-      const updated = await api(`/api/contactos/${contact.id}`, "PUT", data);
-      return `Se guardaron los cambios de ${updated.nombre}.`;
-    }
+async function save() {
+  const data = {
+    nombre: form.nombre.value,
+    telefono: form.telefono.value,
+    correo: form.correo.value,
+    es_favorito: form.es_favorito.checked,
+  };
 
-    const created = await api("/api/contactos", "POST", data);
-    showTab("#contactos");
-    return `${created.nombre} quedó guardado en la agenda.`;
-  },
+  if (editing) {
+    const updated = await api(`/api/contactos/${editing.id}`, "PUT", data);
+    return `Se guardaron los cambios de ${updated.nombre}.`;
+  }
 
-  deletion: (contact) => ({
-    url: `/api/contactos/${contact.id}`,
-    title: `¿Eliminar a ${contact.nombre}?`,
-    detail: contact.grupos.length
-      ? `También saldrá de ${countLabel(contact.grupos.length, "grupo", "grupos")}. No se puede deshacer.`
-      : "No se puede deshacer.",
-    message: `${contact.nombre} se eliminó de la agenda.`,
-  }),
-});
+  const created = await api("/api/contactos", "POST", data);
+  return `${created.nombre} quedó guardado en la agenda.`;
+}
+
+async function remove() {
+  const contact = editing;
+  const detail = contact.grupos.length
+    ? `También saldrá de ${countLabel(contact.grupos.length, "grupo", "grupos")}. No se puede deshacer.`
+    : "No se puede deshacer.";
+
+  if (!(await confirmDelete(`¿Eliminar a ${contact.nombre}?`, detail))) return null;
+
+  await api(`/api/contactos/${contact.id}`, "DELETE");
+  return `${contact.nombre} se eliminó de la agenda.`;
+}
