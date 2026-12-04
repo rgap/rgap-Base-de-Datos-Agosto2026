@@ -958,46 +958,6 @@ mysql> \kw{DELETE FROM} contacto \kw{WHERE} nombre = 'Carla Díaz';
 \end{columns}
 \end{frame}
 % ---------------------------------------------------------------------
-\begin{frame}{MySQL y SQL Server: usuarios y permisos}
-\vspace{-0.15cm}
-\begin{center}
-\footnotesize
-\renewcommand{\arraystretch}{1.15}
-\begin{tabular}{@{}>{\bfseries\raggedright}p{2.4cm}>{\raggedright}p{5.0cm}>{\raggedright\arraybackslash}p{5.3cm}@{}}
-\toprule
- & MySQL & SQL Server \\
-\midrule
-Crear & \texttt{CREATE USER 'aplicacion'@'localhost' IDENTIFIED BY '\ldots';} & Dos pasos: \texttt{CREATE LOGIN aplicacion WITH PASSWORD = '\ldots';} y \texttt{CREATE USER aplicacion FOR LOGIN aplicacion;} \\
-Dar & \texttt{GRANT SELECT ON agenda.* TO \ldots;} & \texttt{GRANT SELECT ON SCHEMA::dbo TO aplicacion;} \\
-Quitar & \texttt{REVOKE DELETE ON agenda.* FROM \ldots;} & \texttt{REVOKE DELETE ON SCHEMA::dbo FROM aplicacion;} \\
-Un rol & \texttt{GRANT 'lector' TO 'supervisor'@'localhost';} & \texttt{ALTER ROLE lector ADD MEMBER supervisor;} \\
-Roles que ya existen & \gris{---} & \texttt{db\_datareader} (leer), \texttt{db\_datawriter} (escribir) \\
-Sin permiso & \texttt{ERROR 1142 (42000)} & \texttt{Msg 229, Level 14} \\
-\bottomrule
-\end{tabular}
-\end{center}
-\vspace{0.05cm}
-\concepto{En SQL Server, dos niveles}{\small El \textbf{login} entra al servidor; el \textbf{usuario} entra a una base de datos. En MySQL, el usuario hace las dos cosas.}
-\end{frame}
-% ---------------------------------------------------------------------
-\begin{frame}{SQL Server: el mismo usuario y sus permisos}
-\small En SSMS, conectado como administrador:
-\begin{sqlchico}[.92\textwidth]
-\com{-- En el servidor: el login y su contraseña}\hfill\npieza{1}\\
-\kw{CREATE LOGIN} aplicacion \kw{WITH PASSWORD} = 'aplicacion-2026';\\[4pt]
-\com{-- En la base de datos agenda: el usuario de ese login}\hfill\npieza{2}\\
-\kw{USE} agenda;\\
-\kw{CREATE USER} aplicacion \kw{FOR LOGIN} aplicacion;\\[4pt]
-\com{-- Los cuatro permisos sobre las tablas de agenda}\hfill\npieza{3}\\
-\kw{GRANT SELECT}, \kw{INSERT}, \kw{UPDATE}, \kw{DELETE} \kw{ON} \dentro{\kw{SCHEMA}::dbo} \kw{TO} aplicacion;
-\end{sqlchico}
-\vspace{0.05cm}
-\small\raggedright
-\texttt{SCHEMA::dbo}: todas las tablas de \texttt{agenda}, como \texttt{agenda.*} en MySQL.\\[6pt]
-La contraseña lleva un guion: SQL Server puede exigir al menos 8 caracteres de tres tipos (minúsculas, mayúsculas, números o símbolos). Con \texttt{'aplicacion2026'} responde:\\[2pt]
-{\errlinea{Msg 33064: Password validation failed. The password does not meet SQL Server password policy requirements because it is not complex enough.}\par}
-\end{frame}
-% ---------------------------------------------------------------------
 \begin{frame}[plain]
   \begin{tikzpicture}[remember picture,overlay]
     \node[anchor=north west,font=\bfseries\fontsize{24}{28}\selectfont]

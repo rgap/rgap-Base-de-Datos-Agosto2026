@@ -808,27 +808,41 @@ Buscar & \no{} se lee todo el archivo & \si{} índices \\
 % =======================================================================
 \seccion{¿SQL o NoSQL?}
 \begin{frame}{Usos de SQL y usos de NoSQL}
-\vspace{-0.1cm}
+\vspace{-0.3cm}
 \begin{center}
-\footnotesize
-\renewcommand{\arraystretch}{1.3}
-\renewcommand{\arraystretch}{1.18}
-\begin{tabular}{@{}>{\raggedright}p{4.9cm}>{\bfseries\raggedright}p{2.4cm}>{\raggedright\arraybackslash}p{5cm}@{}}
-\toprule
-\bfseries Caso & \bfseries Conviene & \bfseries Por qué \\
-\midrule
-Ventas, pagos, entradas de la feria & SQL & Transacciones: no se vende la misma entrada dos veces. \\
-Citas de la peluquería, planillas, notas & SQL & Datos con la misma forma y reglas estrictas. \\
-\midrule
-Catálogo: polos con talla, tazas con capacidad & NoSQL: documentos & Cada producto trae campos distintos. \\
-Sesión iniciada, carrito, caché & NoSQL: clave-valor & Se lee miles de veces por segundo, por su clave. \\
-Red de amigos, recomendaciones & NoSQL: grafos & Lo importante son las relaciones. \\
-Lecturas de sensores, registros (\textit{logs}) & NoSQL: columnas & Millones de filas que casi no se cambian. \\
-\bottomrule
-\end{tabular}
+\begin{tikzpicture}[
+  cab/.style={rounded corners=1.5pt,minimum height=0.62cm,font=\small\bfseries,anchor=north west,inner sep=3pt},
+  t/.style={ficha,anchor=north west,align=left,font=\footnotesize,minimum height=2.0cm,inner sep=5pt},
+  ts/.style={t,text width=4.65cm,minimum width=5.0cm},
+  ic/.style={draw=utpRojo,thick,fill=white}]
+  % ---------- SQL ----------
+  \node[cab,fill=utpNegro,text=white,minimum width=5.0cm] at (0,0) {SQL\quad\normalfont\scriptsize tablas};
+  \node[ts] (s1) at (0,-0.8) {\textbf{Ej.: venta de pasajes de bus}\\[3pt]
+    \gris{Transacciones: el mismo asiento no se vende dos veces.}\\[3pt]
+    {\scriptsize\textbf{Sistemas:} bancos, sistemas financieros, venta de entradas.}};
+  \node[ts] (s2) at (0,-3.1) {\textbf{Ej.: matrícula de una universidad}\\[3pt]
+    \gris{Cada matrícula tiene alumno, curso y ciclo: la misma forma.}\\[3pt]
+    {\scriptsize\textbf{Sistemas:} hospitales, planillas de empresas, citas de una peluquería.}};
+  % ---------- NoSQL: documentos ----------
+  \node[cab,fill=utpRojo,text=white,minimum width=7.6cm] at (5.25,0) {NoSQL\quad\normalfont\scriptsize documentos};
+  \node[t,cajanaranja,text width=7.2cm,minimum width=7.6cm,minimum height=4.35cm] (n1) at (5.25,-0.8)
+    {\parbox[t]{7.2cm}{\raggedright
+     \hspace*{1.05cm}\parbox[t]{5.8cm}{\raggedright\textbf{\color{utpRojo}Ej.: catálogo de una tienda}\\[1pt]{\scriptsize\color{utpGris}Cada producto trae campos distintos.\par}}\par\vspace{14pt}
+     {\scriptsize\ttfamily
+     \{ "nombre": "Polo", "precio": 35, \textbf{\color{utpRojo}"talla": "M"} \}\\[3pt]
+     \{ "nombre": "Taza", "precio": 20, \textbf{\color{utpRojo}"capacidad": "350 ml"} \}\par}
+     \vspace{8pt}{\scriptsize\color{utpGris}En una tabla harían falta las columnas \texttt{talla} y \texttt{capacidad}, casi siempre vacías.\par}
+     \vspace{8pt}{\scriptsize\textbf{Sistemas:} tiendas en línea, portales de noticias, juegos con perfiles de jugador.\par}}};
+  % ícono: dos hojas con llaves
+  \begin{scope}[shift={(5.4,-1.05)}]
+    \draw[ic] (0.2,-0.15) rectangle (0.95,-1.05);
+    \draw[ic] (0,0) rectangle (0.75,-0.9);
+    \node[font=\ttfamily\bfseries\small,text=utpRojo] at (0.375,-0.45) {\{\,\}};
+  \end{scope}
+\end{tikzpicture}
 \end{center}
-\vspace{0.05cm}
-\concepto{Regla práctica}{\small Si los datos tienen \textbf{la misma forma} y los errores \textbf{cuestan dinero}: SQL. Si la forma \textbf{cambia} mucho o el volumen es \textbf{enorme}: NoSQL.}
+\vspace{-0.15cm}
+\concepto{Regla práctica}{\small Si los datos tienen \textbf{la misma forma} y los errores \textbf{cuestan dinero}: SQL. Si cada registro trae \textbf{campos distintos}: documentos (NoSQL).}
 \end{frame}
 % ---------------------------------------------------------------------
 \begin{frame}[plain]
