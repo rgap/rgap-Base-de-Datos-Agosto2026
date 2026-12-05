@@ -1,0 +1,16 @@
+{
+  "name": "agenda-backend",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "db:crear": "node --disable-warning=ExperimentalWarning -e \"import('./db/reset.js').then((m) => m.resetData())\"",
+    "dev": "node --disable-warning=ExperimentalWarning --watch server.js",
+    "start": "node --disable-warning=ExperimentalWarning server.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}

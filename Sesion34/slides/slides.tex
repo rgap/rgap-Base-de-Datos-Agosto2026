@@ -1,0 +1,916 @@
+% Motor: XeLaTeX, fijado en .latexmkrc y en la receta del editor.
+\documentclass[aspectratio=169,10pt,c]{beamer}
+% Sin atajos de babel: así las comillas " del código se ven tal cual.
+\PassOptionsToPackage{es-noshorthands}{babel}
+
+\input{header.tex}
+\usepackage{colortbl}
+\usetikzlibrary{decorations.pathreplacing}
+
+\title{Base de Datos}
+\subtitle{Usuario de la aplicación, modelar para NoSQL y MongoDB}
+\date{Semana 17 - Sesión 34}
+\author{Rel Guzman}
+
+% Nombre de tabla, siempre en naranja
+\newcommand{\tbl}[1]{\textcolor{utpNaranja}{\texttt{#1}}}
+% Palabra reservada de SQL dentro de un bloque de código
+\newcommand{\kw}[1]{\textcolor{utpRojo}{\textbf{#1}}}
+% Comentario dentro de un bloque de código
+\newcommand{\com}[1]{\textcolor{utpGrisMedio}{#1}}
+% Texto de apoyo en gris
+\newcommand{\gris}[1]{\textcolor{utpGris}{#1}}
+% Insignia de práctica
+\newcommand{\ins}[1]{\tikz[baseline=-0.5ex]{\node[rounded corners=2pt,fill=utpRojo,text=white,
+  font=\bfseries\scriptsize,inner xsep=5pt,inner ysep=2.5pt] {#1};}}
+% Etiqueta oscura: nombre de un operador o de un gestor
+\newcommand{\etiqueta}[1]{\tikz[baseline=-0.5ex]{\node[rounded corners=2pt,fill=utpNegro,text=white,
+  font=\bfseries\scriptsize,inner xsep=6pt,inner ysep=3pt] {#1};}}
+% Número de paso
+\newcommand{\npieza}[1]{\tikz[baseline=-0.6ex]{\node[circle,fill=utpRojo,text=white,
+  font=\bfseries\scriptsize,inner sep=1.6pt,minimum size=4.2mm] {#1};}}
+% Celda o texto resaltado en rojo claro
+\newcommand{\mal}[1]{{\setlength{\fboxsep}{1.2pt}\colorbox{utpRojo!18}{#1}}}
+% Lo importante, resaltado en amarillo dentro de un bloque de código
+\newcommand{\dentro}[1]{{\setlength{\fboxsep}{1.5pt}\colorbox{yellow!45}{#1}}}
+% Fila de una tabla resaltada
+\newcommand{\fila}{\rowcolor{yellow!45}}
+\newcommand{\filagris}{\rowcolor{utpGrisClaro}}
+% Marcas de sí y no
+\newcommand{\si}{$\checkmark$}
+\newcommand{\no}{\textcolor{utpRojo}{$\times$}}
+% Bloques de código sobre fondo gris: normal, chico y mínimo
+\newsavebox{\sqlbuf}
+\newenvironment{sqlcode}[1][.86\textwidth]
+  {\begin{center}\begin{lrbox}{\sqlbuf}\begin{minipage}{#1}\ttfamily\footnotesize\vspace{6pt}\raggedright}
+  {\vspace{6pt}\end{minipage}\end{lrbox}\colorbox{utpGrisClaro}{\usebox{\sqlbuf}}\end{center}}
+\newenvironment{sqlchico}[1][.86\textwidth]
+  {\begin{center}\begin{lrbox}{\sqlbuf}\begin{minipage}{#1}\ttfamily\scriptsize\vspace{5pt}\raggedright}
+  {\vspace{5pt}\end{minipage}\end{lrbox}\colorbox{utpGrisClaro}{\usebox{\sqlbuf}}\end{center}}
+\newenvironment{sqlmini}[1][.86\textwidth]
+  {\begin{center}\begin{lrbox}{\sqlbuf}\begin{minipage}{#1}\ttfamily\fontsize{7}{8.3}\selectfont\vspace{4pt}\raggedright}
+  {\vspace{4pt}\end{minipage}\end{lrbox}\colorbox{utpGrisClaro}{\usebox{\sqlbuf}}\end{center}}
+\newenvironment{sqlmicro}[1][.86\textwidth]
+  {\begin{center}\begin{lrbox}{\sqlbuf}\begin{minipage}{#1}\ttfamily\fontsize{6.4}{7.5}\selectfont\vspace{4pt}\raggedright}
+  {\vspace{4pt}\end{minipage}\end{lrbox}\colorbox{utpGrisClaro}{\usebox{\sqlbuf}}\end{center}}
+% Ancho de una columna menos el borde del bloque de código
+\newcommand{\col}{\dimexpr\textwidth-2\fboxsep\relax}
+% Sangría dentro de un bloque de código
+\newcommand{\ind}{\hspace*{1.2em}}
+% Mensaje de error dentro de un bloque de código
+\newcommand{\err}[1]{\textcolor{utpRojo}{#1}}
+% Anatomía de una instrucción: cada pieza del código con su pregunta al lado
+\tikzset{
+  pieza/.style={fill=utpGrisClaro,font=\ttfamily\footnotesize,anchor=west,inner sep=5pt,
+    minimum height=0.62cm},
+  para/.style={font=\small,anchor=west,text=utpNegro}
+}
+\newcommand{\piezax}{7.6}
+\newcommand{\pieza}[3]{%
+  \node[pieza] at (0,#1) {#2};
+  \node[para] at (\piezax,#1) {\textcolor{utpRojo}{$\blacktriangleleft$}\ #3};}
+% Diapositiva de sección: una palabra bien grande
+\newcommand{\seccion}[2][1]{%
+\begin{frame}[plain]
+  \begin{tikzpicture}[remember picture,overlay]
+    \node[anchor=north east,inner sep=0pt]
+      at ([xshift=-10mm,yshift=-8mm]current page.north east)
+      {\includegraphics[width=43mm]{utp-logo.png}};
+    \node[anchor=center,inner sep=0pt] at (current page.center)
+      {\resizebox{100mm}{!}{\bfseries\color{utpNegro}#2}};
+    \ifnum#1=1
+    \node[anchor=north,inner sep=0pt] at ([yshift=-11mm]current page.center)
+      {\color{utpRojo}\rule{100mm}{1.6pt}};
+    \fi
+  \end{tikzpicture}
+\end{frame}}
+% Cabecera de columna dentro de una tabla en monoespaciado
+\newcommand{\cab}[1]{\normalfont\bfseries #1}
+% Resultado de una consulta: \res{columnas}{cabecera}{filas}
+\newcommand{\res}[3]{%
+  \centering{\scriptsize\color{utpGris}resultado}\\[3pt]
+  \footnotesize\ttfamily
+  \begin{tabular}{#1}
+  \toprule
+  #2 \\
+  \midrule
+  #3
+  \bottomrule
+  \end{tabular}}
+% Lo mismo, cuando debajo sigue más contenido del frame
+\newcommand{\resg}[3]{{\res{#1}{#2}{#3}\par}}
+% Tabla pequeña con su nombre arriba: \mini{nombre}{columnas}{cabecera}{filas}
+\newcommand{\mini}[4]{%
+  \begin{tabular}{@{}c@{}}
+  \tbl{#1}\\[3pt]
+  {\scriptsize\ttfamily
+  \begin{tabular}{#2}
+  \toprule
+  #3 \\
+  \midrule
+  #4
+  \bottomrule
+  \end{tabular}}
+  \end{tabular}}
+% Una tabla con título gris, alineada arriba: \tabla{título}{columnas}{cabecera}{filas}
+\newcommand{\tabla}[4]{%
+  \begin{tabular}[t]{@{}c@{}}
+  {\scriptsize\color{utpGris}#1}\\[3pt]
+  {\footnotesize\ttfamily
+  \begin{tabular}[t]{#2}
+  \toprule
+  #3 \\
+  \midrule
+  #4
+  \bottomrule
+  \end{tabular}}
+  \end{tabular}}
+% La pregunta del frame, en una caja naranja centrada
+\newcommand{\preg}[1]{{\centering\tikz\node[caja,cajanaranja,font=\normalsize,inner sep=6pt]{#1};\par}\vspace{4pt}}
+% Forma de lo que devuelve una consulta: celdas con borde
+\newcommand{\forma}[2]{{\ttfamily\footnotesize\renewcommand{\arraystretch}{1.25}%
+  \begin{tabular}{#1}\hline #2\end{tabular}}}
+% Estilos de los diagramas de esta sesión
+\tikzset{
+  codigo/.style={font=\ttfamily\footnotesize,inner sep=3pt},
+  sub/.style={codigo,draw=utpRojo,very thick,fill=yellow!45,rounded corners=2pt},
+  decision/.style={diamond,aspect=2.6,draw=utpRojo,very thick,fill=utpRojo!7,
+    font=\scriptsize,align=center,inner sep=1.5pt},
+  paso/.style={caja,font=\scriptsize,minimum height=.6cm,inner sep=4pt},
+  % Una instrucción en un diagrama de pasos y lo que queda debajo
+  inst/.style={draw=utpNegro,thick,rounded corners=1.5pt,fill=utpGrisClaro,font=\ttfamily\scriptsize,
+    minimum height=.8cm,minimum width=2.2cm,align=center,inner sep=3pt},
+  valor/.style={font=\footnotesize,align=center,text width=2.5cm},
+  carril/.style={font=\small\bfseries,anchor=east}
+}
+\newcommand{\rayo}{\tikz[baseline=-0.35ex]\fill[yellow!85!orange,draw=orange!70!black,line width=.3pt]
+  (0.07,0.17)--(-0.06,-0.01)--(0.01,-0.01)--(-0.04,-0.17)--(0.09,0.04)--(0.02,0.04)--cycle;}
+% Mensaje de error de Workbench o de SSMS, en rojo y en monoespaciado
+\newcommand{\errlinea}[1]{{\ttfamily\scriptsize\color{utpRojo}#1}}
+\newcommand{\bq}{\textasciigrave{}}
+\newcommand{\errchico}[1]{{\ttfamily\fontsize{6}{7}\selectfont\color{utpRojo}#1}}
+% Regla de un sistema del curso, citada de sus requisitos: \regla{sistema}{texto}
+\newlength{\reglaw}
+\newcommand{\regla}[2]{{\noindent\settowidth{\reglaw}{\etiqueta{#1}}\etiqueta{#1}\hspace{6pt}%
+  \begin{minipage}[t]{\dimexpr\linewidth-\reglaw-6pt\relax}\small\itshape «#2»\end{minipage}\par}}
+% Tabla pequeña con título gris, en letra chica: \tablita{título}{columnas}{cabecera}{filas}
+\newcommand{\tablita}[4]{%
+  \begin{tabular}[t]{@{}c@{}}
+  {\scriptsize\color{utpGris}#1}\\[2pt]
+  {\scriptsize\ttfamily
+  \begin{tabular}[t]{#2}
+  \toprule
+  #3 \\
+  \midrule
+  #4
+  \bottomrule
+  \end{tabular}}
+  \end{tabular}}
+% Base de datos y archivo, en los diagramas de copias
+\tikzset{
+  rbd/.style={cylinder,shape border rotate=90,aspect=0.25,draw=utpRojo!75,very thick,fill=utpRojo!7,
+              minimum width=2.2cm,minimum height=1.15cm,align=center,font=\ttfamily\scriptsize},
+  arch/.style={caja,font=\ttfamily\scriptsize,minimum height=0.95cm,minimum width=2.6cm,align=center},
+  ficha/.style={caja,align=center,execute at begin node={\hyphenpenalty=10000}}
+}
+% Clave de un objeto JSON
+\newcommand{\jk}[1]{\textcolor{utpNaranja}{"#1"}}
+% Colores de los elementos de JSON: texto, número, booleano, null, objeto y arreglo
+\definecolor{jTexto}{HTML}{2E7D32}
+\definecolor{jNum}{HTML}{1565C0}
+\definecolor{jBool}{HTML}{7B1FA2}
+\definecolor{jNull}{HTML}{8A8A8A}
+\definecolor{jArr}{HTML}{00838F}
+\newcommand{\jt}[1]{\textcolor{jTexto}{"#1"}}
+\newcommand{\jn}[1]{\textcolor{jNum}{#1}}
+\newcommand{\jb}[1]{\textcolor{jBool}{#1}}
+\newcommand{\jnull}{\textcolor{jNull}{null}}
+\newcommand{\jo}[1]{\textcolor{utpRojo}{\textbf{#1}}}
+\newcommand{\ja}[1]{\textcolor{jArr}{\textbf{#1}}}
+% Caja de una tabla en un diagrama: nombre arriba y sus columnas
+\tikzset{ent/.style={draw=utpNegro,thick,rounded corners=1.5pt,fill=white,inner sep=4pt,align=left,
+  font=\ttfamily\scriptsize}}
+\newcommand{\ent}[2]{\begin{tabular}{@{}l@{}}\textbf{\textcolor{utpNaranja}{#1}}\\[-1pt]\hline\rule{0pt}{2.2ex}#2\end{tabular}}
+\newcommand{\pk}{\textcolor{utpRojo}{\,pk}}
+% Una alternativa de una pregunta: letra en un círculo y su texto
+\tikzset{opc/.style={draw=utpGrisMedio,rounded corners=2pt,fill=white,anchor=west,align=left,
+  text width=10.4cm,minimum height=.95cm,inner sep=5pt,font=\small}}
+\newcommand{\letra}[1]{\tikz[baseline=-0.6ex]{\node[circle,fill=utpNegro,text=white,
+  font=\bfseries\scriptsize,inner sep=1.4pt,minimum size=4.4mm] {#1};}}
+% Verde de MongoDB, para su lámina
+\definecolor{mongo}{HTML}{00684A}
+\newcommand{\mg}[1]{\textcolor{mongo}{#1}}
+\newcommand{\etiquetamg}[1]{\tikz[baseline=-0.5ex]{\node[rounded corners=2pt,fill=mongo,text=white,
+  font=\bfseries\scriptsize,inner xsep=6pt,inner ysep=3pt] {#1};}}
+% Una colección, con el estilo del editor de modelos: \coleccion{nombre}{filas campo & tipo \\}
+\definecolor{cabmodelo}{HTML}{2F5F9E}
+\definecolor{tipomodelo}{HTML}{4A6A8A}
+\newcommand{\coleccion}[2]{{\scriptsize\renewcommand{\arraystretch}{1.12}\arrayrulecolor{utpGrisMedio!50}%
+  \begin{tabular}[t]{|>{\ttfamily}l>{\ttfamily\color{tipomodelo}}l|}
+  \hline
+  \multicolumn{2}{|c|}{\cellcolor{cabmodelo}\textcolor{white}{\bfseries\small #1}} \\
+  \hline
+  #2
+  \hline
+  \end{tabular}\arrayrulecolor{black}}}
+\begin{document}
+{\setbeamertemplate{footline}{}\maketitle}
+\begin{frame}[c]
+\begin{block}{Logro de la sesión}
+Al finalizar, podrás crear un \textbf{usuario de base de datos} con los permisos justos para una aplicación, escribir \textbf{documentos} para MongoDB, \textbf{adaptar un modelo} relacional a NoSQL y conectarte con \textbf{MongoDB Compass} y \textbf{Atlas}.
+\end{block}
+\end{frame}
+% =======================================================================
+% Revisión: el usuario de base de datos de una aplicación
+% ---------------------------------------------------------------------
+\begin{frame}{Revisión: conectarse a la base de datos}
+\small Para conectarse hacen falta \textbf{cinco datos}. Una aplicación los escribe en una sola línea:
+\vspace{0.15cm}
+\begin{center}
+\begin{tikzpicture}[p/.style={font=\ttfamily\large,inner sep=1pt,anchor=base west},
+                    e/.style={font=\scriptsize,text=utpGris,align=center},
+                    l/.style={utpRojo,thick}]
+  \node[p] (g) at (0,0) {mysql://};
+  \node[p] (u) at (g.base east) {\textcolor{utpRojo}{root}};
+  \node[p] (a1) at (u.base east) {@};
+  \node[p] (h) at (a1.base east) {\textcolor{utpRojo}{localhost}};
+  \node[p] (a2) at (h.base east) {:};
+  \node[p] (o) at (a2.base east) {\textcolor{utpRojo}{3306}};
+  \node[p] (a3) at (o.base east) {/};
+  \node[p] (b) at (a3.base east) {\textcolor{utpRojo}{feria}};
+  \foreach \n/\t in {g/gestor,u/usuario,h/servidor,o/puerto,b/base de datos}
+    \node[e,anchor=north] at (\n.center |- 0,-0.3) {\t};
+\end{tikzpicture}
+\end{center}
+\vspace{0.1cm}
+\begin{columns}[T,onlytextwidth]
+\column{.29\textwidth}
+\centering\etiqueta{Terminal}\par\vspace{2pt}
+\begin{sqlmini}[\col]
+mysql -u root -p\\
+\ind -h localhost -P 3306 feria
+\end{sqlmini}
+\vspace{-0.15cm}
+\footnotesize\raggedright Pide la contraseña al pulsar Enter.
+\column{.32\textwidth}
+\centering\etiqueta{MySQL Workbench}\par\vspace{2pt}
+\begin{sqlmini}[\col]
+\normalfont
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}l@{\ \ }l@{}}
+Hostname: & \texttt{localhost} \\
+Port: & \texttt{3306} \\
+Username: & \texttt{root} \\
+Default Schema: & \texttt{feria} \\
+\end{tabular}
+\end{sqlmini}
+\vspace{-0.15cm}
+\footnotesize\raggedright En la ventana de una conexión nueva (\textbf{+}).
+\column{.35\textwidth}
+\centering\etiqueta{Una aplicación}\par\vspace{2pt}
+\begin{sqlmini}[\col]
+DATABASE\_URL =\\
+mysql://root@localhost:3306/feria
+\end{sqlmini}
+\vspace{-0.15cm}
+\footnotesize\raggedright La de la feria la lee al iniciar.
+\end{columns}
+\vspace{0.2cm}
+{\centering\small Las tres usan los \textbf{mismos datos}. Con contraseña: \texttt{mysql://root:\textcolor{utpRojo}{CONTRASEÑA}@localhost:3306/feria}\par}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{Revisión: la feria y su base de datos}
+\small Abre la demo: \texttt{rgapdemo-venta-entradas-feria.vercel.app}. Compra una entrada y entra a \textbf{Administrar feria}.
+\vspace{0.15cm}
+\begin{center}
+\begin{tikzpicture}[b/.style={caja,font=\footnotesize,minimum width=2.6cm,minimum height=1.05cm,align=center},
+                    zona/.style={draw=utpGrisMedio,dashed,rounded corners,inner sep=8pt}]
+  \node[b] (n) at (0,0) {\textbf{Navegador}\\\scriptsize la página de la feria};
+  \node[b,cajanaranja] (a) at (5.4,0) {\textbf{Aplicación}\\\scriptsize Node.js};
+  \node[rbd,minimum width=2.4cm] (m) at (10.6,0) {\normalfont base de datos\\\texttt{feria}\\\normalfont\scriptsize MySQL};
+  \node[zona,fit=(n),label={[font=\scriptsize\bfseries,text=utpGris]above:CLIENTE}] {};
+  \node[zona,fit=(a)(m),label={[font=\scriptsize\bfseries,text=utpGris]above:SERVIDOR}] {};
+  \draw[flecha] ([xshift=8pt]n.east) -- node[above,font=\scriptsize]{comprar} node[below,font=\scriptsize]{iniciar sesión} ([xshift=-8pt]a.west);
+  \draw[flecha,draw=utpRojo] (a) -- node[above,font=\scriptsize,text=utpRojo]{se conecta como \texttt{\textbf{root}}} (m);
+\end{tikzpicture}
+\end{center}
+\vspace{0.1cm}
+{\centering\scriptsize\gris{En su código: \texttt{DATABASE\_URL = mysql://root@localhost:3306/feria}}\par}
+\vspace{0.05cm}
+\begin{center}
+\footnotesize
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}>{\bfseries}l>{\raggedright}p{3.4cm}>{\raggedright}p{3.2cm}>{\raggedright\arraybackslash}p{3.8cm}@{}}
+\toprule
+ & \bfseries Es un usuario de\ldots & \bfseries Dónde está & \bfseries Para qué \\
+\midrule
+\texttt{admin} & la \textbf{aplicación} & una fila de la tabla \tbl{administrador} & entrar a \textbf{Administrar feria} \\
+\texttt{root} & la \textbf{base de datos} & MySQL & que la aplicación se conecte a \texttt{feria} \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{Revisión: la conexión de la aplicación}
+\preg{¿Por qué no usamos \texttt{root} para conectarnos a la base de datos desde la aplicación?}
+\vspace{0.1cm}
+\begin{center}
+\begin{tikzpicture}
+  \node[opc] (a) at (0,0)     {\letra{A}\ MySQL no permite conectarse con \texttt{root} desde una aplicación.};
+  \node[opc] (b) at (0,-1.15) {\letra{B}\ \texttt{root} puede hacer todo, y la aplicación solo necesita una parte.};
+  \node[opc] (c) at (0,-2.3)  {\letra{C}\ Con un usuario propio, las consultas se ejecutan más rápido.};
+  \node[opc] (d) at (0,-3.45) {\letra{D}\ Cada comprador de la feria necesita su propio usuario de MySQL.};
+\end{tikzpicture}
+\end{center}
+\end{frame}
+% =======================================================================
+\seccion{Documentos y NoSQL}
+\begin{frame}[plain]
+  \begin{tikzpicture}[remember picture,overlay]
+    \node[anchor=center,inner sep=0pt] at ([yshift=8mm]current page.center)
+      {\includegraphics[width=100mm]{mongodb-logo.pdf}};
+    \node[anchor=north,text width=125mm,align=center,font=\large,execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000}] at ([yshift=-14mm]current page.center)
+      {Un \textbf{gestor de base de datos NoSQL}: guarda los datos como \textbf{documentos} con forma de JSON, agrupados en \textbf{colecciones}.};
+  \end{tikzpicture}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{MongoDB}
+\small Una base de datos NoSQL que guarda \textbf{\textcolor{mongo}{documentos}} con forma de JSON.
+\vspace{0.45cm}
+\begin{columns}[T,onlytextwidth]
+\column{.47\textwidth}
+\centering\etiquetamg{Origen}\par\vspace{12pt}
+\begin{tikzpicture}[a/.style={circle,fill=mongo,minimum size=8pt,inner sep=0pt},
+                    anio/.style={font=\footnotesize\bfseries,anchor=east,text=mongo},
+                    t/.style={font=\footnotesize,anchor=west,text width=4.6cm,align=left,execute at begin node={\hyphenpenalty=10000}}]
+  \draw[line width=2pt,mongo!35] (0,0) -- (0,-3.4);
+  \node[a] at (0,0) {};    \node[anio] at (-0.2,0) {2007};   \node[t] at (0.2,0) {La empresa \textbf{10gen} lo empieza a crear: una base de datos para aplicaciones web que crecen mucho.};
+  \node[a] at (0,-1.7) {}; \node[anio] at (-0.2,-1.7) {2009}; \node[t] at (0.2,-1.7) {Se publica como \textbf{código abierto}. El nombre viene de \textit{humongous}: enorme.};
+  \node[a] at (0,-3.4) {}; \node[anio] at (-0.2,-3.4) {2013}; \node[t] at (0.2,-3.4) {10gen pasa a llamarse \textbf{MongoDB Inc.} Hoy es la base de datos NoSQL más usada.};
+\end{tikzpicture}
+\column{.47\textwidth}
+\centering\etiquetamg{De SQL a MongoDB}\par\vspace{12pt}
+\small
+\renewcommand{\arraystretch}{1.75}
+\begin{tabular}{@{}>{\raggedright}p{3.1cm}>{\raggedright\arraybackslash}p{2.9cm}@{}}
+\cellcolor{utpNegro}\textcolor{white}{\bfseries SQL} & \cellcolor{mongo}\textcolor{white}{\bfseries MongoDB} \\
+base de datos & \mg{base de datos} \\
+\rowcolor{utpGrisClaro} tabla & \mg{\textbf{colección}} \\
+fila & \mg{\textbf{documento}} \\
+\rowcolor{utpGrisClaro} columna & \mg{\textbf{campo}} \\
+clave primaria \texttt{id} & \mg{\texttt{\_id}} \\
+\end{tabular}
+\end{columns}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{\ins{Práctica 1} Objetos perdidos: de una tabla a documentos}
+\small Una universidad registra los objetos que encuentra. Los mismos datos, en una tabla y en MongoDB:
+\vspace{0.05cm}
+\begin{columns}[T,onlytextwidth]
+\column{.43\textwidth}
+\centering\etiqueta{La tabla \texttt{objeto}}\par\vspace{2pt}
+\begin{sqlmicro}[\col]
+Table objeto \{\\
+\ind id integer [pk, increment]\\
+\ind descripcion text [not null,\\
+\ind\ind check: trim(descripcion) <> '']\\
+\ind categoria text [not null,\\
+\ind\ind check: trim(categoria) <> '']\\
+\ind color text\\
+\ind estado text [not null,\\
+\ind\ind check: estado IN ('disponible', 'devuelto')]\\
+\}
+\end{sqlmicro}
+\column{.54\textwidth}
+\centering\etiquetamg{MongoDB: la colección \texttt{objeto}}\par\vspace{2pt}
+\begin{sqlmicro}[\col]
+\ja{[}\\
+\ind\jo{\{} \jk{\_id}: \jn{1}, \jk{descripcion}: \jt{Mochila con cuadernos},\\
+\hspace*{2em}\jk{categoria}: \jt{Mochilas}, \jk{color}: \jt{azul},\\
+\hspace*{2em}\jk{estado}: \jt{disponible} \jo{\}},\\
+\ind\jo{\{} \jk{\_id}: \jn{2}, \jk{descripcion}: \jt{Celular Samsung con funda},\\
+\hspace*{2em}\jk{categoria}: \jt{Electrónica}, \jk{color}: \jt{negro},\\
+\hspace*{2em}\jk{estado}: \jt{disponible} \jo{\}}\\
+\ja{]}
+\end{sqlmicro}
+\vspace{-0.15cm}
+\footnotesize\raggedright Cada \textcolor{utpRojo}{\textbf{objeto \{ \}}} es un \textbf{documento}. Varios documentos van en un \textcolor{jArr}{\textbf{arreglo [ ]}}.
+\end{columns}
+\vspace{0.05cm}
+{\centering\tablita{las mismas 2 filas, en la tabla \texttt{objeto}}{rllll}{\cab{id} & \cab{descripcion} & \cab{categoria} & \cab{color} & \cab{estado}}{1 & Mochila con cuadernos & Mochilas & azul & disponible \\ 2 & Celular Samsung con funda & Electrónica & negro & disponible \\}\par}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{\ins{Práctica 1} Corrige el JSON}
+\begin{columns}[c,onlytextwidth]
+\column{.42\textwidth}
+\small\raggedright
+\npieza{1}\ Abre en el navegador:\\[2pt]
+{\footnotesize\texttt{formatjsononline.com/json-playground}}\\[10pt]
+\npieza{2}\ Pega a la derecha el archivo:\\[2pt]
+{\footnotesize\texttt{ejemplos/json/objetos\_con\_errores.json}}\\[10pt]
+\npieza{3}\ Tiene \textbf{9 errores} de JSON. Corrígelos uno por uno, hasta que la página diga que es válido.\\[12pt]
+\footnotesize\gris{Las reglas son las de la sesión anterior: comillas dobles, claves entre comillas, dos puntos, comas, llaves que cierran, sin comentarios, \texttt{true}, \texttt{false} y \texttt{null} en minúscula.}
+\column{.54\textwidth}
+\begin{sqlmicro}[\col]
+\fontsize{6.6}{7.5}\selectfont
+[\\
+\ind\com{// objetos encontrados en la universidad}\\
+\ind\{\\
+\ind\ind\jk{\_id}: \jn{1},,\\
+\ind\ind\jk{descripcion}: \jt{Mochila con cuadernos},\\
+\ind\ind\jk{categoria}: \jt{Mochilas},\\
+\ind\ind\jk{color}: \jt{azul},\\
+\ind\ind\jk{estado}: \jt{disponible}\\
+\ind\},\\
+\ind\{\\
+\ind\ind\jk{\_id}: \jn{2},\\
+\ind\ind\jk{descripcion}: \textcolor{jTexto}{'Celular Samsung con funda'},\\
+\ind\ind\jk{categoria}: \jt{Electrónica},\\
+\ind\ind\jk{color}: \jt{negro},\\
+\ind\ind\jk{estado}: \jt{disponible}\\
+\ind\}\\
+\ind\{\\
+\ind\ind\jk{\_id}: \jn{3},\\
+\ind\ind\jk{descripcion}: \jt{Llaves con llavero},\\
+\ind\ind\textcolor{utpGrisMedio}{\ldots}\\
+\ind\},\\
+\ind\textcolor{utpGrisMedio}{\ldots}\\
+]
+\end{sqlmicro}
+\end{columns}
+\end{frame}
+% =======================================================================
+\seccion{Modelar para NoSQL}
+\begin{frame}{¿Nuestro modelo lógico servirá?}
+\small El modelo lógico de la agenda de Marco, hecho para SQL:
+\vspace{0.15cm}
+\begin{center}
+\includegraphics[width=.94\textwidth]{modelo_logico_agenda.png}
+\end{center}
+\vspace{0.1cm}
+\preg{Si elegimos MongoDB, ¿este modelo lógico sirve tal como está?}
+\onslide<2>{%
+\concepto{Sirve como punto de partida, pero debe adaptarse}{\small MongoDB no tiene tablas ni claves foráneas: guarda \textbf{documentos}. Hay que decidir qué va \textbf{junto} en un documento y qué va \textbf{aparte}.}}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{Cómo se adapta el modelo lógico}
+\vspace{-0.15cm}
+\begin{center}
+{\scriptsize\color{utpGris}\textbf{Para SQL: 3 tablas}}\\[2pt]
+\includegraphics[width=.7\textwidth]{modelo_logico_agenda.png}\\[2pt]
+\tikz\draw[flecha,draw=utpRojo] (0,0) -- (0,-0.4);\ {\scriptsize\color{utpRojo}\textbf{Para MongoDB: 2 colecciones}}
+\end{center}
+\vspace{-0.25cm}
+\begin{columns}[T,onlytextwidth]
+\column{.62\textwidth}
+\centering
+\coleccion{grupo}{\_id & number \\ nombre & string \\ descripcion & string \\ color & string \\}\hspace{0.4cm}%
+\coleccion{contacto}{\_id & number \\ nombre & string \\ telefono & string \\ correo & string \\ es\_favorito & bool \\ fecha\_registro & string \\
+\rowcolor{yellow!45} grupos & array \\ \rowcolor{yellow!45} \quad grupo\_id & number \\ \rowcolor{yellow!45} \quad rol & string \\}
+\column{.36\textwidth}
+\footnotesize\raggedright
+\tbl{contacto\_grupo} \textbf{desaparece}: cada contacto guarda en \texttt{grupos} la lista de sus grupos, con su rol.\\[8pt]
+\texttt{grupo} \textbf{sigue aparte}: lo comparten varios contactos. Si cambia su color, se cambia en un solo lugar.
+\end{columns}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{El modelo físico en MongoDB}
+\small En SQL, el modelo físico es un script con \texttt{CREATE TABLE}. En MongoDB es un script que crea las \textbf{colecciones} y sus \textbf{reglas}:
+\vspace{0.15cm}
+\begin{columns}[c,onlytextwidth]
+\column{.55\textwidth}
+\begin{sqlmini}[\col]
+db.\kw{createCollection}("grupo", \{\\
+\ind validator: \{ \$jsonSchema: \{\\
+\ind\ind required: ["\_id", "nombre", "color"],\\
+\ind\ind properties: \{\\
+\ind\ind\ind color: \{ enum: ["rojo", "verde", "azul", "gris"] \}\\
+\ind\ind \}\\
+\ind \} \}\\
+\});\\[3pt]
+db.grupo.\kw{createIndex}(\{ nombre: 1 \}, \{ unique: true \});
+\end{sqlmini}
+\column{.41\textwidth}
+\footnotesize
+\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{@{}>{\ttfamily}l>{\ttfamily}l@{}}
+\toprule
+\normalfont\bfseries SQL & \normalfont\bfseries MongoDB \\
+\midrule
+CREATE TABLE & \mg{createCollection} \\
+NOT NULL, CHECK & \mg{validator} \\
+UNIQUE & \mg{createIndex} \\
+\bottomrule
+\end{tabular}
+\end{columns}
+\vspace{0.25cm}
+{\centering\scriptsize\gris{El de la agenda: \texttt{aplicativos/sistema\_implementado\_agenda\_mongo/specs/modelo\_fisico\_mongodb.js}}\par}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{MySQL, SQL Server y MongoDB, lado a lado}
+\vspace{-0.1cm}
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.6}
+\begin{tabular}{@{}>{\bfseries\raggedright}p{2.9cm}>{\raggedright}p{3.1cm}>{\raggedright}p{3.1cm}>{\raggedright\arraybackslash}p{3.3cm}@{}}
+\cellcolor{white} & \cellcolor{utpNegro}\textcolor{white}{\bfseries MySQL} & \cellcolor{utpRojo}\textcolor{white}{\bfseries SQL Server} & \cellcolor{mongo}\textcolor{white}{\bfseries MongoDB} \\
+Gestor (servidor) & MySQL Server: \texttt{mysqld} & SQL Server: \texttt{sqlservr} & \mg{MongoDB Server: \texttt{mongod}} \\
+\rowcolor{utpGrisClaro} Motor & InnoDB & Database Engine & \mg{WiredTiger} \\
+Cliente gráfico & MySQL Workbench & SSMS & \mg{MongoDB Compass} \\
+\rowcolor{utpGrisClaro} Cliente de terminal & \texttt{mysql} & \texttt{sqlcmd} & \mg{\texttt{mongosh}} \\
+\end{tabular}
+\end{center}
+\end{frame}
+% =======================================================================
+\seccion{¿SQL o NoSQL?}
+\begin{frame}{Usos de SQL y usos de NoSQL}
+\vspace{-0.3cm}
+\begin{center}
+\begin{tikzpicture}[
+  cab/.style={rounded corners=1.5pt,minimum height=0.62cm,font=\small\bfseries,anchor=north west,inner sep=3pt},
+  t/.style={ficha,anchor=north west,align=left,font=\footnotesize,minimum height=2.0cm,inner sep=5pt},
+  ts/.style={t,text width=4.65cm,minimum width=5.0cm},
+  ic/.style={draw=utpRojo,thick,fill=white}]
+  % ---------- SQL ----------
+  \node[cab,fill=utpNegro,text=white,minimum width=5.0cm] at (0,0) {SQL\quad\normalfont\scriptsize tablas};
+  \node[ts] (s1) at (0,-0.8) {\textbf{Ej.: venta de pasajes de bus}\\[3pt]
+    \gris{Transacciones: el mismo asiento no se vende dos veces.}\\[3pt]
+    {\scriptsize\textbf{Sistemas:} bancos, sistemas financieros, venta de entradas.}};
+  \node[ts] (s2) at (0,-3.1) {\textbf{Ej.: matrícula de una universidad}\\[3pt]
+    \gris{Cada matrícula tiene alumno, curso y ciclo: la misma forma.}\\[3pt]
+    {\scriptsize\textbf{Sistemas:} hospitales, planillas de empresas, citas de una peluquería.}};
+  % ---------- NoSQL: documentos ----------
+  \node[cab,fill=utpRojo,text=white,minimum width=7.6cm] at (5.25,0) {NoSQL\quad\normalfont\scriptsize documentos};
+  \node[t,cajanaranja,text width=7.2cm,minimum width=7.6cm,minimum height=4.35cm] (n1) at (5.25,-0.8)
+    {\parbox[t]{7.2cm}{\raggedright
+     \hspace*{1.05cm}\parbox[t]{5.8cm}{\raggedright\textbf{\color{utpRojo}Ej.: catálogo de una tienda}\\[1pt]{\scriptsize\color{utpGris}Cada producto trae campos distintos.\par}}\par\vspace{14pt}
+     {\scriptsize\ttfamily
+     \{ "nombre": "Polo", "precio": 35, \textbf{\color{utpRojo}"talla": "M"} \}\\[3pt]
+     \{ "nombre": "Taza", "precio": 20, \textbf{\color{utpRojo}"capacidad": "350 ml"} \}\par}
+     \vspace{8pt}{\scriptsize\color{utpGris}En una tabla harían falta las columnas \texttt{talla} y \texttt{capacidad}, casi siempre vacías.\par}
+     \vspace{8pt}{\scriptsize\textbf{Sistemas:} tiendas en línea, portales de noticias, juegos con perfiles de jugador.\par}}};
+  % ícono: dos hojas con llaves
+  \begin{scope}[shift={(5.4,-1.05)}]
+    \draw[ic] (0.2,-0.15) rectangle (0.95,-1.05);
+    \draw[ic] (0,0) rectangle (0.75,-0.9);
+    \node[font=\ttfamily\bfseries\small,text=utpRojo] at (0.375,-0.45) {\{\,\}};
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+\vspace{-0.15cm}
+\concepto{Regla práctica}{\small Si los datos tienen \textbf{la misma forma} y los errores \textbf{cuestan dinero}: SQL. Si cada registro trae \textbf{campos distintos}: documentos (NoSQL).}
+\end{frame}
+% =======================================================================
+\seccion{MongoDB Compass y Atlas}
+\begin{frame}{MongoDB Compass}
+\small Un programa para \textbf{ver y editar} una base de datos MongoDB. Es como MySQL Workbench, pero para MongoDB.
+\vspace{0.5cm}
+\begin{center}
+\begin{tikzpicture}[b/.style={caja,font=\small,minimum width=3.2cm,minimum height=1.3cm,align=center},
+                    zona/.style={draw=utpGrisMedio,dashed,rounded corners,inner sep=10pt}]
+  \node[b,cajanaranja] (c) at (0,0) {\textbf{MongoDB Compass}};
+  \node[rbd,minimum width=3cm,minimum height=1.5cm,font=\small] (m) at (7.5,0) {\normalfont\textbf{MongoDB}\\\normalfont\footnotesize base de datos \texttt{agenda}};
+  \node[zona,fit=(c),label={[font=\scriptsize\bfseries,text=utpGris]above:TU COMPUTADORA}] {};
+  \node[zona,fit=(m),label={[font=\scriptsize\bfseries,text=utpGris]above:SERVIDOR}] {};
+  \draw[flecha] ([xshift=10pt]c.east) -- node[above,font=\footnotesize]{se conecta} ([xshift=-10pt]m.west);
+\end{tikzpicture}
+\end{center}
+\vspace{0.5cm}
+{\centering\small Con MongoDB Compass ves las \textbf{colecciones} y sus \textbf{documentos}, y puedes agregar, cambiar o borrar.\par}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{MongoDB Atlas}
+\small MongoDB \textbf{en la nube}: no se instala en tu computadora, se usa por internet. Tiene un plan \textbf{gratis}.
+\vspace{0.5cm}
+\begin{center}
+\begin{tikzpicture}[b/.style={caja,font=\small,minimum width=3.2cm,minimum height=1.3cm,align=center},
+                    zona/.style={draw=utpGrisMedio,dashed,rounded corners,inner sep=10pt}]
+  \node[b,cajanaranja] (c) at (0,0) {\textbf{MongoDB Compass}\\\footnotesize o una aplicación};
+  \node[rbd,minimum width=3cm,minimum height=1.5cm,font=\small] (m) at (7.5,0) {\normalfont\textbf{Atlas}\\\normalfont\footnotesize MongoDB en la nube};
+  \node[zona,fit=(c),label={[font=\scriptsize\bfseries,text=utpGris]above:TU COMPUTADORA}] {};
+  \node[zona,fit=(m),label={[font=\scriptsize\bfseries,text=utpGris]above:LA NUBE}] {};
+  \draw[flecha] ([xshift=10pt]c.east) -- node[above,font=\footnotesize]{por internet} ([xshift=-10pt]m.west);
+\end{tikzpicture}
+\end{center}
+\vspace{0.5cm}
+{\centering\small Así la base de datos está disponible \textbf{desde cualquier lugar}.\par}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{\ins{Práctica 2} MongoDB en tu computadora y en la nube}
+\vspace{-0.1cm}
+\begin{columns}[T,onlytextwidth]
+\column{.33\textwidth}
+\centering\etiquetamg{MongoDB Community Server}\par\vspace{8pt}
+\footnotesize\raggedright
+{\scriptsize\gris{El servidor: guarda las bases de datos.}}\\[6pt]
+\npieza{1}\ Entra a:\\[1pt]
+{\scriptsize\texttt{mongodb.com/try/download/community}}\\[8pt]
+\npieza{2}\ Elige tu sistema y pulsa \textbf{Download}.\\[6pt]
+\npieza{3}\ Instálalo con las opciones que trae.\\[8pt]
+\npieza{4}\ Inícialo. En Windows ya se inicia solo, como servicio; si está detenido, en una terminal como administrador:\\[1pt]
+{\scriptsize\texttt{net start MongoDB}}
+\column{.31\textwidth}
+\centering\etiquetamg{MongoDB Compass}\par\vspace{8pt}
+\footnotesize\raggedright
+{\scriptsize\gris{El cliente gráfico: no trae el servidor.}}\\[6pt]
+\npieza{1}\ Entra a:\\[1pt]
+{\scriptsize\texttt{mongodb.com/try/download/compass}}\\[8pt]
+\npieza{2}\ Elige tu sistema y pulsa \textbf{Download}.\\[8pt]
+\npieza{3}\ Instálalo, ábrelo y conéctate a \texttt{localhost:27017}.
+\column{.30\textwidth}
+\centering\etiquetamg{MongoDB Atlas}\par\vspace{8pt}
+\footnotesize\raggedright
+{\scriptsize\gris{El servidor, pero en la nube.}}\\[6pt]
+\npieza{1}\ Entra a:\\[1pt]
+{\scriptsize\texttt{mongodb.com/cloud/atlas/register}}\\[8pt]
+\npieza{2}\ Regístrate con tu correo o con tu cuenta de Google.\\[8pt]
+\npieza{3}\ Cuando te pregunte por un plan, elige el \textbf{gratis} (\textit{Free}).
+\end{columns}
+\vspace{0.3cm}
+{\centering\scriptsize\gris{En macOS, el servidor se instala y se inicia con Homebrew: \texttt{brew install mongodb/brew/mongodb-community} y \texttt{brew services start mongodb-community}.}\par}
+\end{frame}
+% =======================================================================
+\seccion{¿Qué gestor elegir?}
+\begin{frame}{Gestores de bases de datos}
+\small Un \textbf{gestor} es el programa que guarda los datos, los organiza y responde cada consulta: la lee, busca la forma más rápida de hacerla y la ejecuta.\par
+\vspace{0.2cm}
+\begin{center}
+\begin{tikzpicture}[m/.style={ficha,minimum height=1.45cm,text width=1.8cm,minimum width=2cm,font=\footnotesize}]
+  \node[m,cajanaranja] at (0,0) {\textbf{SQLite}\\[3pt]\scriptsize embebido\\2000};
+  \node[m] at (2.2,0)  {\textbf{SQL Server}\\[3pt]\scriptsize cliente-servidor\\1989};
+  \node[m] at (4.4,0)  {\textbf{MySQL}\\[3pt]\scriptsize cliente-servidor\\1995};
+  \node[m] at (6.6,0)  {\textbf{PostgreSQL}\\[3pt]\scriptsize cliente-servidor\\1996};
+  \node[m] at (8.8,0)  {\textbf{MariaDB}\\[3pt]\scriptsize cliente-servidor\\2009};
+  \node[m] at (11,0) {\textbf{MongoDB}\\[3pt]\scriptsize cliente-servidor\\2009};
+\end{tikzpicture}
+\end{center}
+\vspace{0.1cm}
+\begin{columns}[c,onlytextwidth]
+\column{.54\textwidth}
+\begin{sqlmini}[\col]
+\com{// aplicativos/webapp/app.js}\\
+baseDeDatos.prepare(\dentro{"SELECT * FROM contacto"}).all();
+\end{sqlmini}
+\column{.42\textwidth}
+\footnotesize\raggedright La \texttt{webapp} le pasa este SQL al gestor \textbf{SQLite}. El gestor lee \texttt{agenda.db} y le devuelve las filas.
+\end{columns}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{Embebido o cliente-servidor}
+\small La misma \texttt{webapp}, con un gestor de cada tipo:
+\vspace{0.1cm}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\centering\etiqueta{Embebido: SQLite}\par\vspace{6pt}
+\begin{tikzpicture}[b/.style={caja,font=\footnotesize,minimum width=2.2cm,minimum height=.8cm},zona/.style={draw=utpGrisMedio,dashed,rounded corners,inner sep=8pt}]
+  \node[b] (a) at (0,0) {\texttt{app.js}};
+  \node[rbd,minimum width=1.8cm,minimum height=.9cm] (d) at (3,0) {\normalfont agenda.db};
+  \draw[flecha] (a) -- (d);
+  \node[zona,fit=(a)(d),label={[font=\scriptsize\bfseries,text=utpGris]above:UN SOLO PROGRAMA}] {};
+\end{tikzpicture}
+\begin{sqlmicro}[\col]
+\kw{new} DatabaseSync("base\_de\_datos/agenda.db");
+\end{sqlmicro}
+\vspace{-0.15cm}
+\footnotesize\raggedright La base de datos es \textbf{un archivo}: no hay servidor, ni usuario, ni contraseña.
+\column{.48\textwidth}
+\centering\etiqueta{Cliente-servidor: MySQL}\par\vspace{6pt}
+\begin{tikzpicture}[b/.style={caja,font=\footnotesize,minimum width=2.2cm,minimum height=.8cm},zona/.style={draw=utpGrisMedio,dashed,rounded corners,inner sep=8pt}]
+  \node[b] (a) at (0,0) {\texttt{app.js}};
+  \node[rbd,minimum width=1.8cm,minimum height=.9cm] (d) at (3.4,0) {\normalfont\texttt{mysqld}};
+  \draw[flecha] (a) -- node[above,font=\scriptsize]{red} (d);
+  \node[zona,fit=(d),label={[font=\scriptsize\bfseries,text=utpGris]above:SERVIDOR}] {};
+\end{tikzpicture}
+\begin{sqlmicro}[\col]
+mysql.\kw{createConnection}(\\
+\ind"mysql://root@localhost:3306/agenda");
+\end{sqlmicro}
+\vspace{-0.15cm}
+\footnotesize\raggedright Un \textbf{programa aparte}, que puede atender a muchas aplicaciones a la vez.
+\end{columns}
+\vspace{0.2cm}
+{\centering\footnotesize\gris{SQLite: apps de celular y de escritorio.\quad Cliente-servidor: webs con muchos usuarios.}\par}
+\end{frame}
+% =======================================================================
+\seccion{La webapp y su base de datos}
+\begin{frame}{La webapp, por partes}
+\small La carpeta \texttt{aplicativos/webapp} es una página web que muestra los contactos de una base de datos SQLite.
+\vspace{0.3cm}
+\begin{center}
+\footnotesize
+\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{@{}>{\ttfamily}l>{\raggedright\arraybackslash}p{8.2cm}@{}}
+\toprule
+\normalfont\bfseries Archivo & \bfseries Para qué sirve \\
+\midrule
+README.md & Los pasos para abrirla. \\
+package.json & Lo que la webapp necesita instalar y el comando para encenderla. \\
+app.js & La página: abre la base de datos, ejecuta un SQL y muestra las filas. \\
+\rowcolor{yellow!25} base\_de\_datos/agenda.sql & El script que crea la tabla \texttt{contacto} y le pone datos. \\
+\rowcolor{yellow!25} base\_de\_datos/agenda.db & \textbf{La base de datos}: el archivo que lee SQLite. \\
+node\_modules/ & Lo que se descarga con \texttt{npm install}. \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{agenda.sql y agenda.db}
+\vspace{-0.1cm}
+\begin{columns}[T,onlytextwidth]
+\column{.5\textwidth}
+\centering\etiqueta{agenda.sql: el script}\par\vspace{4pt}
+\begin{sqlmini}[\col]
+\kw{CREATE TABLE} contacto (\\
+\ind id \kw{INTEGER PRIMARY KEY AUTOINCREMENT},\\
+\ind nombre \kw{TEXT NOT NULL},\\
+\ind telefono \kw{TEXT NOT NULL}\\
+);\\[4pt]
+\kw{INSERT INTO} contacto (nombre, telefono) \kw{VALUES}\\
+\ind ('Ana Torres', '987654321'),\\
+\ind ('Luis Ramos', '912345678'),\\
+\ind \ldots;
+\end{sqlmini}
+\vspace{-0.1cm}
+\footnotesize\raggedright Es \textbf{texto}: se lee en cualquier editor.
+\column{.08\textwidth}
+\centering\vspace{1.4cm}
+\tikz\draw[flecha] (0,0) -- (1,0);\\[-1pt]
+{\scriptsize se ejecuta\\una vez}
+\column{.38\textwidth}
+\centering\etiqueta{agenda.db: la base de datos}\par\vspace{14pt}
+\tikz\node[rbd,minimum width=2.2cm,minimum height=1.3cm]{\normalfont agenda.db\\\normalfont\scriptsize tabla \texttt{contacto}\\\normalfont\scriptsize 3 filas};\\[12pt]
+\footnotesize\raggedright Es el archivo donde \textbf{quedan} la tabla y sus filas. Es el que abre la webapp.
+\end{columns}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{¿Qué pasa al entrar a la página?}
+\vspace{-0.1cm}
+\begin{center}
+\begin{tikzpicture}[b/.style={caja,font=\footnotesize,minimum width=2cm,minimum height=.9cm,align=center},zona/.style={draw=utpGrisMedio,dashed,rounded corners,inner sep=8pt},
+  n/.style={circle,fill=utpRojo,text=white,font=\scriptsize\bfseries,inner sep=1.5pt}]
+  \node[b] (nav) at (0,0) {Navegador};
+  \node[b,cajanaranja] (app) at (5,0) {\texttt{app.js}};
+  \node[rbd,minimum width=1.8cm,minimum height=1cm] (db) at (10.4,0) {\normalfont agenda.db};
+  \draw[flecha] ([yshift=2.5mm]nav.east) -- node[above=1pt,font=\scriptsize]{\tikz\node[n]{1}; pide la página} ([yshift=2.5mm]app.west);
+  \draw[flecha] ([yshift=-2.5mm]app.west) -- node[below,font=\scriptsize]{\tikz\node[n]{4}; envía la tabla} ([yshift=-2.5mm]nav.east);
+  \draw[flecha] ([yshift=2.5mm]app.east) -- node[above=1pt,font=\scriptsize]{\tikz\node[n]{2}; \texttt{SELECT * FROM contacto}} ([yshift=2.5mm]db.west);
+  \draw[flecha] ([yshift=-2.5mm]db.west) -- node[below,font=\scriptsize]{\tikz\node[n]{3}; devuelve las filas} ([yshift=-2.5mm]app.east);
+  \node[zona,fit=(nav),label={[font=\scriptsize\bfseries,text=utpGris]above:CLIENTE}] {};
+  \node[zona,fit=(app)(db),label={[font=\scriptsize\bfseries,text=utpGris]above:SERVIDOR (tu computadora)}] {};
+\end{tikzpicture}
+\end{center}
+\vspace{0.1cm}
+\begin{columns}[c,onlytextwidth]
+\column{.42\textwidth}
+\centering
+\begin{tikzpicture}
+  \node[draw=utpGrisMedio,rounded corners=2pt,fill=utpGrisClaro,minimum width=5.6cm,minimum height=.4cm,anchor=north west,font=\scriptsize\ttfamily,text=utpGris,inner xsep=6pt] at (0,0) {localhost:3000\hfill};
+  \node[draw=utpGrisMedio,minimum width=5.6cm,minimum height=2.7cm,anchor=north west] at (0,-0.4) {};
+  \node[anchor=north west,font=\footnotesize\bfseries] at (0.15,-0.5) {Agenda};
+  \node[anchor=north west,font=\scriptsize] at (0.15,-0.9) {3 registros};
+  \node[anchor=north west,font=\scriptsize] at (0.15,-1.3) {%
+    \setlength{\tabcolsep}{4pt}\begin{tabular}{|l|l|l|}\hline
+    \rowcolor{utpGrisClaro}\textbf{id} & \textbf{nombre} & \textbf{telefono}\\\hline
+    1 & Ana Torres & 987654321\\\hline
+    2 & Luis Ramos & 912345678\\\hline
+    \ldots & \ldots & \ldots\\\hline
+    \end{tabular}};
+\end{tikzpicture}
+\column{.54\textwidth}
+\footnotesize\raggedright
+La página \textbf{no guarda} los contactos: cada vez que entras, se los pide a la base de datos con un \texttt{SELECT}.\\[6pt]
+Las columnas y filas de la página son las mismas que devuelve la consulta.
+\end{columns}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{Encender la webapp}
+\vspace{-0.1cm}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\etiqueta{Encenderla}\par\vspace{8pt}
+\small
+\npieza{1}\ Abre una terminal dentro de la carpeta \texttt{webapp}.\\[8pt]
+\npieza{2}\ Escribe \texttt{npm install} (solo la primera vez).\\[8pt]
+\npieza{3}\ Escribe \texttt{npm run dev}.\\[8pt]
+\npieza{4}\ Entra en el navegador a \texttt{localhost:3000}.
+\column{.48\textwidth}
+\etiqueta{Cambiar la consulta}\par\vspace{8pt}
+\small
+\npieza{1}\ En \texttt{app.js}, busca el SQL:\\[3pt]
+\begin{sqlmicro}[\col]
+\dentro{"SELECT * FROM contacto"}
+\end{sqlmicro}
+\npieza{2}\ Cámbialo, por ejemplo por:\\[3pt]
+\begin{sqlmicro}[\col]
+\dentro{"SELECT nombre FROM contacto"}
+\end{sqlmicro}
+\npieza{3}\ Guarda y recarga el navegador: la tabla muestra solo la columna \texttt{nombre}.
+\end{columns}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{DB Browser for SQLite}
+\small Un programa gratis para \textbf{abrir un archivo de SQLite} (\texttt{.db}): ver sus tablas, sus filas y ejecutar SQL. Es como MySQL Workbench, pero para SQLite.
+\vspace{0.25cm}
+\begin{center}
+\begin{tikzpicture}
+  \node[draw=utpNegro,thick,rounded corners=2pt,minimum width=11cm,minimum height=3.6cm,anchor=north west] (w) at (0,0) {};
+  \node[anchor=north west,font=\scriptsize\bfseries] at (0.15,-0.1) {DB Browser for SQLite -- agenda.db};
+  \node[draw=utpGrisMedio,fill=utpGrisClaro,rounded corners=1pt,font=\scriptsize,anchor=north west] at (0.15,-0.5) {Open Database};
+  \foreach \t/\x/\c in {Database Structure/0.15/white,Browse Data/2.85/white,Edit Pragmas/4.75/white,Execute SQL/6.75/yellow!35}
+    \node[draw=utpGrisMedio,fill=\c,font=\scriptsize,anchor=north west,minimum height=.42cm] at (\x,-1.05) {\t};
+  \node[draw=utpGrisMedio,fill=utpGrisClaro,anchor=north west,minimum width=10.7cm,minimum height=.55cm,font=\scriptsize\ttfamily,inner xsep=6pt] at (0.15,-1.6) {SELECT * FROM contacto\hfill};
+  \node[draw=utpGrisMedio,anchor=north west,minimum width=10.7cm,minimum height=1.25cm] at (0.15,-2.25) {};
+  \node[anchor=north west,font=\scriptsize\color{utpGris}] at (0.3,-2.4) {Aquí aparecen las filas que devuelve la consulta.};
+\end{tikzpicture}
+\end{center}
+\vspace{0.15cm}
+\footnotesize
+\begin{tabular}{@{}>{\bfseries}l>{\raggedright\arraybackslash}p{9.2cm}@{}}
+Database Structure & Las tablas y sus columnas. \\
+Browse Data & Las filas de una tabla. \\
+Execute SQL & Escribir y ejecutar una consulta. \\
+\end{tabular}\\[4pt]
+{\scriptsize\gris{Sin servidor, usuario ni contraseña: abre el archivo directamente. Se descarga de \texttt{sqlitebrowser.org/dl}.}}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{\ins{Práctica 3} Abre agenda.db de dos formas}
+\vspace{-0.1cm}
+\begin{columns}[T,onlytextwidth]
+\column{.47\textwidth}
+\centering\etiqueta{Con un editor de texto}\par\vspace{8pt}
+\footnotesize\raggedright
+\npieza{1}\ Abre \texttt{base\_de\_datos/agenda.db} con un editor de texto cualquiera (por ejemplo, el Bloc de notas).\\[8pt]
+\npieza{2}\ Mira el inicio y busca partes que sí se lean.\\[6pt]
+\begin{sqlmicro}[\col]
+SQLite format 3\com{\ldots símbolos raros\ldots}\\
+CREATE TABLE contacto (\com{\ldots}\\
+\com{\ldots}Luis Ramos912345678\com{\ldots}
+\end{sqlmicro}
+\vspace{-0.1cm}
+\raggedright No es texto: es un archivo que solo un gestor sabe leer bien.
+\column{.49\textwidth}
+\centering\etiqueta{Con DB Browser for SQLite}\par\vspace{8pt}
+\footnotesize\raggedright
+\npieza{1}\ Descárgalo e instálalo desde \texttt{sqlitebrowser.org/dl}.\\[6pt]
+\npieza{2}\ Pulsa \textbf{Open Database} y elige \texttt{agenda.db}.\\[6pt]
+\npieza{3}\ En \textbf{Database Structure}, revisa la tabla \texttt{contacto}.\\[6pt]
+\npieza{4}\ En \textbf{Execute SQL}, escribe la consulta de la webapp y ejecútala con el botón \tikz[baseline=-0.5ex]\fill[utpNegro] (0,-.1)--(0,.1)--(.17,0)--cycle;:\\[3pt]
+\begin{sqlmicro}[\col]
+\kw{SELECT} * \kw{FROM} contacto;
+\end{sqlmicro}
+\vspace{-0.1cm}
+\npieza{5}\ Compara con la página: ¿salen las mismas filas?
+\end{columns}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}[plain]
+  \begin{tikzpicture}[remember picture,overlay]
+    \node[anchor=north west,font=\bfseries\fontsize{24}{28}\selectfont]
+      at ([xshift=12mm,yshift=-9mm]current page.north west) {Preguntas};
+    \node[anchor=north east,inner sep=0pt]
+      at ([xshift=-10mm,yshift=-8mm]current page.north east)
+      {\includegraphics[width=43mm]{utp-logo.png}};
+    \node[anchor=center,inner sep=0pt]
+      at ([yshift=-5mm]current page.center)
+      {\includegraphics[width=78mm]{preguntas-ilustracion.png}};
+  \end{tikzpicture}
+\end{frame}
+\begin{frame}{Cierre}
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{>{\raggedright\bfseries}p{3.4cm}>{\raggedright\arraybackslash}p{9.6cm}}
+\toprule
+Usuario de la aplicación & La aplicación no entra como \texttt{root}: tiene su usuario, con solo los permisos que usa. \\
+Documentos & Cada fila es un documento; varios documentos, un arreglo JSON. Un JSON válido puede romper las reglas: las cuida el gestor. \\
+Modelar para NoSQL & El lógico se adapta: \texttt{contacto\_grupo} pasa dentro de \texttt{contacto}. El físico es un script de \texttt{mongosh}. \\
+MongoDB Compass y Atlas & MongoDB Compass muestra y edita MongoDB; Atlas es MongoDB en la nube. \\
+La webapp & Pide los contactos a \texttt{agenda.db} con un \texttt{SELECT}. DB Browser for SQLite abre ese archivo y ejecuta la misma consulta. \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{frame}
+
+\begin{frame}{Referencias}
+\footnotesize
+\begin{itemize}\setlength\itemsep{7pt}
+\item Silberschatz, A., Korth, H. F., \& Sudarshan, S. (2014). \textit{Fundamentos de bases de datos} (6.ª ed.). McGraw-Hill.
+\item Oracle. MySQL Reference Manual: \href{https://dev.mysql.com/doc/refman/8.4/en/create-user.html}{\textit{CREATE USER}} y \href{https://dev.mysql.com/doc/refman/8.4/en/grant.html}{\textit{GRANT}}.
+\item MongoDB. \href{https://www.mongodb.com/docs/manual/data-modeling/}{\textit{Data Modeling}} y \href{https://www.mongodb.com/docs/manual/core/schema-validation/}{\textit{Schema Validation}}.
+\item MongoDB. \href{https://www.mongodb.com/docs/compass/}{\textit{MongoDB Compass}} y \href{https://www.mongodb.com/docs/atlas/}{\textit{MongoDB Atlas}}.
+\item DB Browser for SQLite. \href{https://sqlitebrowser.org/}{\textit{sqlitebrowser.org}}.
+\item AprendeSQL. \href{https://www.aprendesql.dev/motores-de-bases-de-datos}{\textit{Motores de bases de datos}} y \href{https://www.aprendesql.dev/nosql}{\textit{NoSQL: bases de datos no relacionales}}.
+\item ECMA International. \href{https://ecma-international.org/publications-and-standards/standards/ecma-404/}{\textit{ECMA-404: The JSON data interchange syntax}}.
+\end{itemize}
+\end{frame}
+% Cierre UTP
+{
+  \setbeamertemplate{background canvas}{%
+    \includegraphics[width=\paperwidth,height=\paperheight]{gracias-final.pdf}%
+  }
+  \setbeamertemplate{footline}{}
+  \begin{frame}[plain]
+  \end{frame}
+}
+
+\end{document}

@@ -1,0 +1,43 @@
+[
+  // objetos encontrados en la universidad
+  {
+    "_id": 1,,
+    "descripcion": "Mochila con cuadernos",
+    "categoria": "Mochilas",
+    "color": "azul",
+    "estado": "disponible"
+  },
+  {
+    "_id": 2,
+    "descripcion": 'Celular Samsung con funda',
+    "categoria": "Electrónica",
+    "color": "negro",
+    "estado": "disponible"
+  }
+  {
+    "_id": 3,
+    "descripcion": "Llaves con llavero",
+    categoria: "Llaves",
+    "color": NULL,
+    "estado": "devuelto"
+  },
+  {
+    "_id": 4,
+    "descripcion": "   ",
+    "categoria": "Ropa",
+    "color" "gris",
+    "estado": "disponible"
+  },
+  {
+    "_id": 5,
+    "descripcion": "Botella de agua",
+    "categoria": "Accesorios",
+    "color": "verde",
+    "estado": "perdido",
+  },
+  {
+    "_id": 6,
+    "descripcion": "Calculadora Casio",
+    "color": "negro",
+    "estado": "disponible"
+]
