@@ -1,0 +1,706 @@
+% Motor: XeLaTeX, fijado en .latexmkrc y en la receta del editor.
+\documentclass[aspectratio=169,10pt,c]{beamer}
+% Sin atajos de babel: así las comillas " del código se ven tal cual.
+\PassOptionsToPackage{es-noshorthands}{babel}
+
+\input{header.tex}
+\usepackage{colortbl}
+\usetikzlibrary{decorations.pathreplacing}
+
+\title{Base de Datos}
+\subtitle{Recorrido del curso, gestores, la nube, roles y desarrollo con IA}
+\date{Semana 18 - Sesión 35}
+\author{Rel Guzman}
+
+% Nombre de tabla, siempre en naranja
+\newcommand{\tbl}[1]{\textcolor{utpNaranja}{\texttt{#1}}}
+% Palabra reservada de SQL dentro de un bloque de código
+\newcommand{\kw}[1]{\textcolor{utpRojo}{\textbf{#1}}}
+% Comentario dentro de un bloque de código
+\newcommand{\com}[1]{\textcolor{utpGrisMedio}{#1}}
+% Texto de apoyo en gris
+\newcommand{\gris}[1]{\textcolor{utpGris}{#1}}
+% Insignia de práctica
+\newcommand{\ins}[1]{\tikz[baseline=-0.5ex]{\node[rounded corners=2pt,fill=utpRojo,text=white,
+  font=\bfseries\scriptsize,inner xsep=5pt,inner ysep=2.5pt] {#1};}}
+% Etiqueta oscura: nombre de un operador o de un gestor
+\newcommand{\etiqueta}[1]{\tikz[baseline=-0.5ex]{\node[rounded corners=2pt,fill=utpNegro,text=white,
+  font=\bfseries\scriptsize,inner xsep=6pt,inner ysep=3pt] {#1};}}
+% Número de paso
+\newcommand{\npieza}[1]{\tikz[baseline=-0.6ex]{\node[circle,fill=utpRojo,text=white,
+  font=\bfseries\scriptsize,inner sep=1.6pt,minimum size=4.2mm] {#1};}}
+% Celda o texto resaltado en rojo claro
+\newcommand{\mal}[1]{{\setlength{\fboxsep}{1.2pt}\colorbox{utpRojo!18}{#1}}}
+% Lo importante, resaltado en amarillo dentro de un bloque de código
+\newcommand{\dentro}[1]{{\setlength{\fboxsep}{1.5pt}\colorbox{yellow!45}{#1}}}
+% Fila de una tabla resaltada
+\newcommand{\fila}{\rowcolor{yellow!45}}
+\newcommand{\filagris}{\rowcolor{utpGrisClaro}}
+% Marcas de sí y no
+\newcommand{\si}{$\checkmark$}
+\newcommand{\no}{\textcolor{utpRojo}{$\times$}}
+% Bloques de código sobre fondo gris: normal, chico y mínimo
+\newsavebox{\sqlbuf}
+\newenvironment{sqlcode}[1][.86\textwidth]
+  {\begin{center}\begin{lrbox}{\sqlbuf}\begin{minipage}{#1}\ttfamily\footnotesize\vspace{6pt}\raggedright}
+  {\vspace{6pt}\end{minipage}\end{lrbox}\colorbox{utpGrisClaro}{\usebox{\sqlbuf}}\end{center}}
+\newenvironment{sqlchico}[1][.86\textwidth]
+  {\begin{center}\begin{lrbox}{\sqlbuf}\begin{minipage}{#1}\ttfamily\scriptsize\vspace{5pt}\raggedright}
+  {\vspace{5pt}\end{minipage}\end{lrbox}\colorbox{utpGrisClaro}{\usebox{\sqlbuf}}\end{center}}
+\newenvironment{sqlmini}[1][.86\textwidth]
+  {\begin{center}\begin{lrbox}{\sqlbuf}\begin{minipage}{#1}\ttfamily\fontsize{7}{8.3}\selectfont\vspace{4pt}\raggedright}
+  {\vspace{4pt}\end{minipage}\end{lrbox}\colorbox{utpGrisClaro}{\usebox{\sqlbuf}}\end{center}}
+\newenvironment{sqlmicro}[1][.86\textwidth]
+  {\begin{center}\begin{lrbox}{\sqlbuf}\begin{minipage}{#1}\ttfamily\fontsize{6.4}{7.5}\selectfont\vspace{4pt}\raggedright}
+  {\vspace{4pt}\end{minipage}\end{lrbox}\colorbox{utpGrisClaro}{\usebox{\sqlbuf}}\end{center}}
+% Ancho de una columna menos el borde del bloque de código
+\newcommand{\col}{\dimexpr\textwidth-2\fboxsep\relax}
+% Sangría dentro de un bloque de código
+\newcommand{\ind}{\hspace*{1.2em}}
+% Mensaje de error dentro de un bloque de código
+\newcommand{\err}[1]{\textcolor{utpRojo}{#1}}
+% Anatomía de una instrucción: cada pieza del código con su pregunta al lado
+\tikzset{
+  pieza/.style={fill=utpGrisClaro,font=\ttfamily\footnotesize,anchor=west,inner sep=5pt,
+    minimum height=0.62cm},
+  para/.style={font=\small,anchor=west,text=utpNegro}
+}
+\newcommand{\piezax}{7.6}
+\newcommand{\pieza}[3]{%
+  \node[pieza] at (0,#1) {#2};
+  \node[para] at (\piezax,#1) {\textcolor{utpRojo}{$\blacktriangleleft$}\ #3};}
+% Diapositiva de sección: una palabra bien grande
+\newcommand{\seccion}[2][1]{%
+\begin{frame}[plain]
+  \begin{tikzpicture}[remember picture,overlay]
+    \node[anchor=north east,inner sep=0pt]
+      at ([xshift=-10mm,yshift=-8mm]current page.north east)
+      {\includegraphics[width=43mm]{utp-logo.png}};
+    \node[anchor=center,inner sep=0pt] at (current page.center)
+      {\resizebox{100mm}{!}{\bfseries\color{utpNegro}#2}};
+    \ifnum#1=1
+    \node[anchor=north,inner sep=0pt] at ([yshift=-11mm]current page.center)
+      {\color{utpRojo}\rule{100mm}{1.6pt}};
+    \fi
+  \end{tikzpicture}
+\end{frame}}
+% Cabecera de columna dentro de una tabla en monoespaciado
+\newcommand{\cab}[1]{\normalfont\bfseries #1}
+% Resultado de una consulta: \res{columnas}{cabecera}{filas}
+\newcommand{\res}[3]{%
+  \centering{\scriptsize\color{utpGris}resultado}\\[3pt]
+  \footnotesize\ttfamily
+  \begin{tabular}{#1}
+  \toprule
+  #2 \\
+  \midrule
+  #3
+  \bottomrule
+  \end{tabular}}
+% Lo mismo, cuando debajo sigue más contenido del frame
+\newcommand{\resg}[3]{{\res{#1}{#2}{#3}\par}}
+% Tabla pequeña con su nombre arriba: \mini{nombre}{columnas}{cabecera}{filas}
+\newcommand{\mini}[4]{%
+  \begin{tabular}{@{}c@{}}
+  \tbl{#1}\\[3pt]
+  {\scriptsize\ttfamily
+  \begin{tabular}{#2}
+  \toprule
+  #3 \\
+  \midrule
+  #4
+  \bottomrule
+  \end{tabular}}
+  \end{tabular}}
+% Una tabla con título gris, alineada arriba: \tabla{título}{columnas}{cabecera}{filas}
+\newcommand{\tabla}[4]{%
+  \begin{tabular}[t]{@{}c@{}}
+  {\scriptsize\color{utpGris}#1}\\[3pt]
+  {\footnotesize\ttfamily
+  \begin{tabular}[t]{#2}
+  \toprule
+  #3 \\
+  \midrule
+  #4
+  \bottomrule
+  \end{tabular}}
+  \end{tabular}}
+% La pregunta del frame, en una caja naranja centrada
+\newcommand{\preg}[1]{{\centering\tikz\node[caja,cajanaranja,font=\normalsize,inner sep=6pt]{#1};\par}\vspace{4pt}}
+% Forma de lo que devuelve una consulta: celdas con borde
+\newcommand{\forma}[2]{{\ttfamily\footnotesize\renewcommand{\arraystretch}{1.25}%
+  \begin{tabular}{#1}\hline #2\end{tabular}}}
+% Estilos de los diagramas de esta sesión
+\tikzset{
+  codigo/.style={font=\ttfamily\footnotesize,inner sep=3pt},
+  sub/.style={codigo,draw=utpRojo,very thick,fill=yellow!45,rounded corners=2pt},
+  decision/.style={diamond,aspect=2.6,draw=utpRojo,very thick,fill=utpRojo!7,
+    font=\scriptsize,align=center,inner sep=1.5pt},
+  paso/.style={caja,font=\scriptsize,minimum height=.6cm,inner sep=4pt},
+  % Una instrucción en un diagrama de pasos y lo que queda debajo
+  inst/.style={draw=utpNegro,thick,rounded corners=1.5pt,fill=utpGrisClaro,font=\ttfamily\scriptsize,
+    minimum height=.8cm,minimum width=2.2cm,align=center,inner sep=3pt},
+  valor/.style={font=\footnotesize,align=center,text width=2.5cm},
+  carril/.style={font=\small\bfseries,anchor=east}
+}
+\newcommand{\rayo}{\tikz[baseline=-0.35ex]\fill[yellow!85!orange,draw=orange!70!black,line width=.3pt]
+  (0.07,0.17)--(-0.06,-0.01)--(0.01,-0.01)--(-0.04,-0.17)--(0.09,0.04)--(0.02,0.04)--cycle;}
+% Mensaje de error de Workbench o de SSMS, en rojo y en monoespaciado
+\newcommand{\errlinea}[1]{{\ttfamily\scriptsize\color{utpRojo}#1}}
+\newcommand{\bq}{\textasciigrave{}}
+\newcommand{\errchico}[1]{{\ttfamily\fontsize{6}{7}\selectfont\color{utpRojo}#1}}
+% Regla de un sistema del curso, citada de sus requisitos: \regla{sistema}{texto}
+\newlength{\reglaw}
+\newcommand{\regla}[2]{{\noindent\settowidth{\reglaw}{\etiqueta{#1}}\etiqueta{#1}\hspace{6pt}%
+  \begin{minipage}[t]{\dimexpr\linewidth-\reglaw-6pt\relax}\small\itshape «#2»\end{minipage}\par}}
+% Tabla pequeña con título gris, en letra chica: \tablita{título}{columnas}{cabecera}{filas}
+\newcommand{\tablita}[4]{%
+  \begin{tabular}[t]{@{}c@{}}
+  {\scriptsize\color{utpGris}#1}\\[2pt]
+  {\scriptsize\ttfamily
+  \begin{tabular}[t]{#2}
+  \toprule
+  #3 \\
+  \midrule
+  #4
+  \bottomrule
+  \end{tabular}}
+  \end{tabular}}
+% Base de datos y archivo, en los diagramas de copias
+\tikzset{
+  rbd/.style={cylinder,shape border rotate=90,aspect=0.25,draw=utpRojo!75,very thick,fill=utpRojo!7,
+              minimum width=2.2cm,minimum height=1.15cm,align=center,font=\ttfamily\scriptsize},
+  arch/.style={caja,font=\ttfamily\scriptsize,minimum height=0.95cm,minimum width=2.6cm,align=center},
+  ficha/.style={caja,align=center,execute at begin node={\hyphenpenalty=10000}}
+}
+% Clave de un objeto JSON
+\newcommand{\jk}[1]{\textcolor{utpNaranja}{"#1"}}
+% Colores de los elementos de JSON: texto, número, booleano, null, objeto y arreglo
+\definecolor{jTexto}{HTML}{2E7D32}
+\definecolor{jNum}{HTML}{1565C0}
+\definecolor{jBool}{HTML}{7B1FA2}
+\definecolor{jNull}{HTML}{8A8A8A}
+\definecolor{jArr}{HTML}{00838F}
+\newcommand{\jt}[1]{\textcolor{jTexto}{"#1"}}
+\newcommand{\jn}[1]{\textcolor{jNum}{#1}}
+\newcommand{\jb}[1]{\textcolor{jBool}{#1}}
+\newcommand{\jnull}{\textcolor{jNull}{null}}
+\newcommand{\jo}[1]{\textcolor{utpRojo}{\textbf{#1}}}
+\newcommand{\ja}[1]{\textcolor{jArr}{\textbf{#1}}}
+% Caja de una tabla en un diagrama: nombre arriba y sus columnas
+\tikzset{ent/.style={draw=utpNegro,thick,rounded corners=1.5pt,fill=white,inner sep=4pt,align=left,
+  font=\ttfamily\scriptsize}}
+\newcommand{\ent}[2]{\begin{tabular}{@{}l@{}}\textbf{\textcolor{utpNaranja}{#1}}\\[-1pt]\hline\rule{0pt}{2.2ex}#2\end{tabular}}
+\newcommand{\pk}{\textcolor{utpRojo}{\,pk}}
+% Una alternativa de una pregunta: letra en un círculo y su texto
+\tikzset{opc/.style={draw=utpGrisMedio,rounded corners=2pt,fill=white,anchor=west,align=left,
+  text width=10.4cm,minimum height=.95cm,inner sep=5pt,font=\small}}
+\newcommand{\letra}[1]{\tikz[baseline=-0.6ex]{\node[circle,fill=utpNegro,text=white,
+  font=\bfseries\scriptsize,inner sep=1.4pt,minimum size=4.4mm] {#1};}}
+% Verde de MongoDB, para su lámina
+\definecolor{mongo}{HTML}{00684A}
+\newcommand{\mg}[1]{\textcolor{mongo}{#1}}
+\newcommand{\etiquetamg}[1]{\tikz[baseline=-0.5ex]{\node[rounded corners=2pt,fill=mongo,text=white,
+  font=\bfseries\scriptsize,inner xsep=6pt,inner ysep=3pt] {#1};}}
+% Una colección, con el estilo del editor de modelos: \coleccion{nombre}{filas campo & tipo \\}
+\definecolor{cabmodelo}{HTML}{2F5F9E}
+\definecolor{tipomodelo}{HTML}{4A6A8A}
+\newcommand{\coleccion}[2]{{\scriptsize\renewcommand{\arraystretch}{1.12}\arrayrulecolor{utpGrisMedio!50}%
+  \begin{tabular}[t]{|>{\ttfamily}l>{\ttfamily\color{tipomodelo}}l|}
+  \hline
+  \multicolumn{2}{|c|}{\cellcolor{cabmodelo}\textcolor{white}{\bfseries\small #1}} \\
+  \hline
+  #2
+  \hline
+  \end{tabular}\arrayrulecolor{black}}}
+% Libro pequeño: reemplaza el emoji 📚 de la salida de biblioteca.ts
+\newcommand{\libro}{\tikz[baseline=-0.4ex]{\fill[utpRojo!70] (0,-.07) rectangle (.05,.11);\fill[utpNaranja] (.065,-.07) rectangle (.115,.11);\fill[utpGris] (.13,-.07) rectangle (.18,.11);}}
+% Tarjeta de un tipo de base de datos
+\tikzset{tipo/.style={draw=utpGrisMedio,rounded corners=2pt,fill=white,text width=3.05cm,minimum height=2.05cm,
+  align=left,anchor=north west,inner sep=5pt,font=\scriptsize}}
+% Un rol: su imagen a la izquierda, su nombre y qué hace a la derecha.
+% Las imágenes vienen de user_roles/ del proyecto rgap System Modeler.
+\newcommand{\rol}[3]{\par\noindent
+  \begin{minipage}[c]{1.7cm}\includegraphics[width=1.7cm]{roles/#1}\end{minipage}\hspace{1.5mm}%
+  \begin{minipage}[c]{\dimexpr\linewidth-1.9cm\relax}\raggedright{\small\bfseries #2}\par\vspace{.6mm}{\scriptsize #3\par}\end{minipage}\par\vspace{5mm}}
+% Etiqueta «nuevo» junto al nombre de un rol
+\newcommand{\nuevo}{\colorbox{utpRojo!12}{\scriptsize\color{utpRojo}\bfseries nuevo}}
+% Tarjeta de un tema del curso: \tema[práctica calificada]{x}{y}{sesiones}{título}{texto}
+\newcommand{\tema}[6][]{%
+  \node[tema] at (#2,#3) {\parbox[t][1.85cm][t]{4.05cm}{\raggedright\vspace*{2pt}{\setlength{\fboxsep}{2pt}\colorbox{utpNegro}{\textcolor{white}{\bfseries\tiny\,#4\,}}\if\relax\detokenize{#1}\relax\else\hfill\colorbox{utpRojo}{\textcolor{white}{\bfseries\tiny\,#1\,}}\fi}\par\vspace{2pt}{\footnotesize\bfseries #5}\par\vspace{3pt}{\color{utpGris}#6}}};}
+\begin{document}
+{\setbeamertemplate{footline}{}\maketitle}
+\begin{frame}[c]
+\begin{block}{Logro de la sesión}
+Repasamos \textbf{lo que vimos en el curso}, conocemos algunos \textbf{temas adicionales} y cerramos con algunas \textbf{sugerencias}.
+\end{block}
+\end{frame}
+% =======================================================================
+\seccion{El curso}
+% ---------------------------------------------------------------------
+\begin{frame}{Lo que vimos, de la sesión 01 a la 34}
+\vspace{-0.15cm}
+\begin{center}
+\begin{tikzpicture}[
+  tema/.style={draw=utpGrisMedio!70,rounded corners=3pt,fill=white,align=left,anchor=north west,inner xsep=6pt,inner ysep=4pt,font=\scriptsize\hyphenpenalty10000\relax,
+    path picture={\fill[utpRojo] (path picture bounding box.north west) rectangle ([yshift=-2.5pt]path picture bounding box.north east);}}]
+  \tema{0}{0}{S01--05}{Modelo de datos}{Dato e información, base de datos y gestor, modelo entidad-relación con pata de gallo.}
+  \tema[Práctica calificada 1 · S10]{4.65}{0}{S06--10}{Normalización}{Dependencias funcionales, de 1FN a 5FN y FNBC.}
+  \tema{9.3}{0}{S11--16}{Primeros pasos en SQL}{Tablas, tipos, claves y restricciones; \texttt{INSERT}, \texttt{SELECT}, \texttt{UPDATE}, \texttt{DELETE}; \texttt{WHERE}, \texttt{LIKE}; vistas y DBML.}
+  \tema{0}{-2.3}{S17--19}{Varias tablas}{\texttt{JOIN}, índices, nulos, agregaciones y el orden de un \texttt{SELECT}.}
+  \tema[Práctica calificada 2 · S20]{4.65}{-2.3}{S20--23}{Del modelo al gestor}{Modelo conceptual, lógico y físico; forward y reverse engineering; cliente y servidor.}
+  \tema{9.3}{-2.3}{S24--25}{Consultas avanzadas}{\texttt{UNION}, subconsultas, CTE, funciones de ventana y funciones propias.}
+  \tema[Práctica calificada 3 · S30]{0}{-4.6}{S26--30}{Programar en la base de datos}{Transacciones, funciones, procedimientos almacenados y triggers.}
+  \tema{4.65}{-4.6}{S31--32}{Administrar}{Backups, monitoreo, códigos de error, usuarios, roles y permisos.}
+  \tema{9.3}{-4.6}{S33--34}{Más allá de SQL}{Ciclo de vida, NoSQL, JSON, MongoDB y qué gestor elegir.}
+\end{tikzpicture}
+\end{center}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{El ciclo de vida de una base de datos}
+\small Una base de datos no se escribe de una vez: pasa por \textbf{etapas}, desde la idea hasta que se usa.
+\vspace{0.05cm}
+\begin{center}
+\begin{tikzpicture}[e/.style={ficha,font=\scriptsize,text width=1.7cm,minimum width=1.95cm,minimum height=1.55cm,inner sep=3pt},
+                    q/.style={font=\scriptsize,text=utpGris,text width=2.1cm,align=center,execute at begin node={\hyphenpenalty=10000}}]
+  \node[e,cajanaranja] (r) at (0,0) {\textbf{Requisitos}\\[2pt]lo que se necesita};
+  \node[e] (c) at (2.3,0) {\npieza{1}\\\textbf{Diseño\\conceptual}};
+  \node[e] (l) at (4.6,0) {\npieza{2}\\\textbf{Diseño lógico}};
+  \node[e] (f) at (6.9,0) {\npieza{3}\\\textbf{Diseño físico}};
+  \node[e] (p) at (9.2,0) {\npieza{4}\\\textbf{Pruebas y refinamiento}};
+  \node[e] (o) at (11.5,0) {\npieza{5}\\\textbf{Optimización}};
+  \foreach \a/\b in {r/c,c/l,l/f,f/p,p/o} \draw[flecha] (\a)--(\b);
+  \draw[flecha,draw=utpRojo] (p.north) to[out=135,in=45] node[above,font=\scriptsize,text=utpRojo,align=center]{agregar vistas, funciones, procedimientos,\\triggers, usuarios y permisos} (f.north);
+  \node[q,below=4pt of c] {entidades, atributos y relaciones};
+  \node[q,below=4pt of l] {tablas, columnas, tipos de dato, claves y reglas};
+  \node[q,below=4pt of f] {en el SQL de un gestor: tablas};
+  \node[q,below=4pt of p] {\texttt{INSERT} y \texttt{SELECT} que intentan romper las reglas; pruebas manuales en la aplicación; corregir el diseño};
+  \node[q,below=4pt of o] {índices y consultas más rápidas};
+\end{tikzpicture}
+\end{center}
+\end{frame}
+% ---------------------------------------------------------------------
+% =======================================================================
+\seccion{Gestores de Base de datos}
+% ---------------------------------------------------------------------
+% Colores de cada gestor y de cada tipo de licencia
+\definecolor{gOracle}{HTML}{C74634}
+\definecolor{gMysql}{HTML}{00758F}
+\definecolor{gSqlite}{HTML}{0F80CC}
+\definecolor{gPostgres}{HTML}{336791}
+\definecolor{gMaria}{HTML}{A0522D}
+\definecolor{gSqlserver}{HTML}{CC2927}
+\definecolor{licLibre}{HTML}{2E7D32}
+\definecolor{licGpl}{HTML}{C1670B}
+\definecolor{licPago}{HTML}{C42B35}
+\newcommand{\anio}[2]{\tikz[baseline=-0.6ex]{\node[rounded corners=2pt,fill=#1,text=white,font=\scriptsize\bfseries,inner xsep=3pt,inner ysep=1.5pt]{#2};}}
+% Logo arriba y nombre abajo (vacío si el logo ya trae el nombre)
+\newcommand{\gestor}[3]{\parbox[c]{1.9cm}{\centering\vspace*{3pt}\includegraphics[height=0.55cm,width=1.8cm,keepaspectratio]{logos/#2}\if\relax\detokenize{#3}\relax\else\\[1pt]\textcolor{#1}{\bfseries #3}\fi\vspace*{3pt}}}
+\newcommand{\lic}[2]{\tikz[baseline=-0.6ex]{\node[rounded corners=2pt,draw=#1,fill=#1!12,text=#1,font=\tiny\bfseries,inner xsep=3pt,inner ysep=1.5pt]{#2};}}
+\begin{frame}{Los gestores: de dónde vienen y su licencia}
+\vspace{-0.1cm}
+\begin{center}
+\scriptsize
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}c>{\raggedright}m{4.6cm}>{\raggedright\arraybackslash}m{5.4cm}@{}}
+\toprule
+\bfseries Gestor & \bfseries Origen & \bfseries Licencia \\
+\midrule
+\gestor{gOracle}{oracle}{} & \anio{gOracle}{1979} Relational Software (EE.\,UU.), hoy \textbf{Oracle}. Fue el primer gestor SQL que se vendió. & \lic{licPago}{DE PAGO} Comercial de Oracle. La edición Oracle Database Free es gratis, con límites. \\
+\rowcolor{utpGrisClaro}\gestor{gPostgres}{postgresql}{PostgreSQL} & \anio{gPostgres}{1986} proyecto Postgres en la Universidad de Berkeley. Con su nombre actual desde 1996. & \lic{licLibre}{LIBRE} Licencia PostgreSQL (tipo MIT/BSD): puedes hacer lo que quieras, incluso productos comerciales cerrados. \\
+\gestor{gSqlserver}{sqlserver}{SQL Server} & \anio{gSqlserver}{1989} Microsoft, junto con Sybase. & \lic{licPago}{DE PAGO} Comercial de Microsoft. Las ediciones Express (con límites) y Developer (solo para desarrollar) son gratis. \\
+\rowcolor{utpGrisClaro}\gestor{gMysql}{mysql}{} & \anio{gMysql}{1995} empresa MySQL AB (Suecia). Desde 2010 es de \textbf{Oracle}. & \lic{licGpl}{GPL} GPL v2 o licencia comercial de Oracle: si no quieres cumplir la GPL, pagas a Oracle. \\
+\gestor{gSqlite}{sqlite}{} & \anio{gSqlite}{2000} D.~Richard Hipp (EE.\,UU.), para un software de la Marina. & \lic{licLibre}{LIBRE} \textbf{Dominio público}: sin restricciones de ningún tipo. \\
+\rowcolor{utpGrisClaro}\gestor{gMaria}{mariadb}{} & \anio{gMaria}{2009} copia (\emph{fork}) de MySQL hecha por su creador cuando Oracle iba a comprarla. & \lic{licGpl}{GPL} GPL v2: si distribuyes software que incluye MariaDB, publicas su código fuente (o compras licencia comercial). \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.1cm}
+{\centering\scriptsize \lic{licLibre}{LIBRE} úsalo como quieras \quad \lic{licGpl}{GPL} si lo distribuyes, compartes el código \quad \lic{licPago}{DE PAGO} pagas a la empresa\par}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{MariaDB: la copia de MySQL que siguió su camino}
+\begin{columns}[c,onlytextwidth]
+\column{.6\textwidth}
+\small
+\begin{itemize}\setlength\itemsep{10pt}
+\item \anio{gMaria}{2009} La crea el \textbf{creador de MySQL}, antes de que Oracle terminara de comprar MySQL.
+\item Nació como \textbf{reemplazo directo} de MySQL: mismos comandos y misma sintaxis. Hoy ya no son 100\,\% compatibles.
+\item \lic{licGpl}{GPL} La dirige una fundación sin fines de lucro.
+\end{itemize}
+\column{.36\textwidth}
+\centering\includegraphics[width=\linewidth]{logos/mariadb}
+\end{columns}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{PostgreSQL: el que se ganó a los desarrolladores}
+\begin{columns}[c,onlytextwidth]
+\column{.6\textwidth}
+\small
+\begin{itemize}\setlength\itemsep{10pt}
+\item \anio{gPostgres}{1986} Nace en la \textbf{Universidad de Berkeley} como proyecto académico.
+\item \lic{licLibre}{LIBRE} Se puede usar en productos comerciales sin abrir el código.
+\item Tipos de dato avanzados, como \texttt{JSON} y arrays.
+\item Es \textbf{muy usada} porque es gratis, cuida que los datos sean correctos y la ofrecen muchos servicios en la nube.
+\end{itemize}
+\column{.36\textwidth}
+\centering\includegraphics[height=3cm]{logos/postgresql}
+\end{columns}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{SQLite: la base de datos más usada del mundo}
+\begin{columns}[c,onlytextwidth]
+\column{.6\textwidth}
+\small
+\begin{itemize}\setlength\itemsep{10pt}
+\item \anio{gSqlite}{2000} La crea D.~Richard Hipp para un software de la Marina de EE.\,UU.
+\item \lic{licLibre}{LIBRE} Es de dominio público: sin restricciones de ningún tipo.
+\item Es \textbf{muy usada} porque viene dentro de celulares, navegadores y muchas aplicaciones.
+\end{itemize}
+\column{.36\textwidth}
+\centering\includegraphics[width=\linewidth]{logos/sqlite}
+\end{columns}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{SQLite: una base de datos en un archivo}
+\begin{columns}[c,onlytextwidth]
+\column{.5\textwidth}
+\small
+\begin{itemize}\setlength\itemsep{6pt}
+\item Toda la base de datos es \textbf{un archivo} (\texttt{.db}): tablas, filas e índices.
+\item \textbf{No hay servidor} que encender, ni usuario ni contraseña: el programa abre el archivo.
+\item Viene dentro de Node.js (\texttt{node:sqlite}), Python, Android, iPhone y los navegadores.
+\item Usa \textbf{SQL}: \texttt{CREATE TABLE}, \texttt{INSERT}, \texttt{SELECT}\ldots{} como en MySQL.
+\end{itemize}
+\column{.46\textwidth}
+\centering
+\begin{tikzpicture}[zona/.style={draw=utpGrisMedio,dashed,rounded corners,inner sep=8pt}]
+  \node[caja,cajanaranja,font=\footnotesize,minimum width=2.6cm] (p) at (0,0) {tu programa};
+  \node[rbd,minimum width=2.4cm] (d) at (0,-2.1) {\normalfont datos.db};
+  \draw[flechavuelta] (p) -- node[right,font=\scriptsize]{lee y escribe} (d);
+  \node[zona,fit=(p)(d),label={[font=\scriptsize\bfseries,text=utpGris]above:TU COMPUTADORA}] {};
+\end{tikzpicture}\\[6pt]
+{\scriptsize\gris{Para llevarla a otra computadora, se copia el archivo.}}
+\end{columns}
+\end{frame}
+% ---------------------------------------------------------------------
+\tikzset{video/.style={draw=#1,fill=#1!6,line width=0.8pt,rounded corners=4pt,minimum width=3.6cm,minimum height=2.45cm,align=center,font=\footnotesize}}
+\begin{frame}{Videos: la historia de cada gestor}
+\begin{center}
+\begin{tikzpicture}
+  \node[video=gOracle] at (0.0,0.00) {\includegraphics[height=0.75cm,width=2.2cm,keepaspectratio]{logos/oracle}\\[4pt]\href{https://www.youtube.com/watch?v=KYcR06DBVk4\&t=197s}{{\setlength{\fboxsep}{2.5pt}\colorbox{gOracle}{\scriptsize\bfseries\color{white}$\blacktriangleright$ Ver video}}}\\[2pt]{\tiny\gris{\texttt{youtu.be/KYcR06DBVk4}}}};
+  \node[video=gPostgres] at (4.0,0.00) {\includegraphics[height=0.75cm,width=2.2cm,keepaspectratio]{logos/postgresql}\\[1pt]{\color{gPostgres}\bfseries PostgreSQL}\\[4pt]\href{https://www.youtube.com/watch?v=9utgKcAWH78}{{\setlength{\fboxsep}{2.5pt}\colorbox{gPostgres}{\scriptsize\bfseries\color{white}$\blacktriangleright$ Ver video}}}\\[2pt]{\tiny\gris{\texttt{youtu.be/9utgKcAWH78}}}};
+  \node[video=gSqlserver] at (8.0,0.00) {\includegraphics[height=0.75cm,width=2.2cm,keepaspectratio]{logos/sqlserver}\\[1pt]{\color{gSqlserver}\bfseries SQL Server}\\[4pt]\href{https://www.youtube.com/watch?v=sdrGJF0MUqs}{{\setlength{\fboxsep}{2.5pt}\colorbox{gSqlserver}{\scriptsize\bfseries\color{white}$\blacktriangleright$ Ver video}}}\\[2pt]{\tiny\gris{\texttt{youtu.be/sdrGJF0MUqs}}}};
+  \node[video=gMysql] at (0.0,-2.75) {\includegraphics[height=0.75cm,width=2.2cm,keepaspectratio]{logos/mysql}\\[4pt]\href{https://www.youtube.com/watch?v=wtC3Ie3UDpw}{{\setlength{\fboxsep}{2.5pt}\colorbox{gMysql}{\scriptsize\bfseries\color{white}$\blacktriangleright$ Ver video}}}\\[2pt]{\tiny\gris{\texttt{youtu.be/wtC3Ie3UDpw}}}};
+  \node[video=gSqlite] at (4.0,-2.75) {\includegraphics[height=0.75cm,width=2.2cm,keepaspectratio]{logos/sqlite}\\[4pt]\href{https://www.youtube.com/watch?v=zzaj4ueQe8U}{{\setlength{\fboxsep}{2.5pt}\colorbox{gSqlite}{\scriptsize\bfseries\color{white}$\blacktriangleright$ Ver video}}}\\[2pt]{\tiny\gris{\texttt{youtu.be/zzaj4ueQe8U}}}};
+  \node[video=gMaria] at (8.0,-2.75) {\includegraphics[height=0.75cm,width=2.2cm,keepaspectratio]{logos/mysql}\,\includegraphics[height=0.75cm,width=2.2cm,keepaspectratio]{logos/mariadb}\\[1pt]{\color{gMaria}\bfseries MySQL y MariaDB}\\[4pt]\href{https://www.youtube.com/watch?v=C04CW0vAXcM}{{\setlength{\fboxsep}{2.5pt}\colorbox{gMaria}{\scriptsize\bfseries\color{white}$\blacktriangleright$ Ver video}}}\\[2pt]{\tiny\gris{\texttt{youtu.be/C04CW0vAXcM}}}};
+\end{tikzpicture}
+\end{center}
+\end{frame}
+% ---------------------------------------------------------------------
+% =======================================================================
+\seccion{La Nube}
+% ---------------------------------------------------------------------
+\begin{frame}{¿Dónde está el servidor?}
+\begin{center}
+\begin{tikzpicture}[zona/.style={draw=utpGrisMedio,rounded corners=4pt,line width=0.8pt,inner sep=9pt},
+                    rot/.style={font=\scriptsize\bfseries,text=utpGris}]
+  \node[caja,cajanaranja,font=\footnotesize,minimum width=2.6cm,minimum height=1.1cm] (app) at (0,0) {Aplicación};
+  \node[zona,fit=(app),label={[rot]above:CLIENTE}] (cli) {};
+  \node[draw=utpRojo!70,fill=utpRojo!4,rounded corners=4pt,line width=0.8pt,minimum width=4.2cm,minimum height=2.5cm] (ges) at (7,0) {};
+  \node[rot,text=utpRojo,anchor=north] at (ges.north) {GESTOR DE BASE DE DATOS};
+  \node[rbd,minimum width=2.2cm] (bd) at (7,-0.25) {\normalfont Base de datos};
+  \node[zona,fit=(ges),inner sep=8pt,label={[rot]above:SERVIDOR}] (srv) {};
+  \draw[flecha] ([yshift=5pt]cli.east) -- node[above,font=\scriptsize]{consultas (SQL)} ([yshift=5pt]srv.west);
+  \draw[flecha] ([yshift=-5pt]srv.west) -- node[below,font=\scriptsize]{resultados} ([yshift=-5pt]cli.east);
+\end{tikzpicture}
+\end{center}
+\vspace{0.1cm}
+\small
+\begin{itemize}\setlength\itemsep{4pt}
+\item En clase el servidor estaba en \textbf{tu computadora}: \texttt{localhost}.
+\item Para que otros usen tu aplicación, el servidor tiene que estar \textbf{en algún lugar} encendido todo el tiempo: eso es \textbf{la nube}, una computadora de otra empresa que alquilas.
+\end{itemize}
+\end{frame}
+% ---------------------------------------------------------------------
+\tikzset{nube/.style={draw=#1,fill=#1!6,line width=0.8pt,rounded corners=4pt,text width=3.3cm,minimum height=2.6cm,align=center,font=\footnotesize,anchor=north}}
+\begin{frame}{Gestores en la nube: los libres salen más baratos}
+\small En la nube pagas el \textbf{servidor} y el \textbf{espacio}. Con SQL Server u Oracle, además pagas la \textbf{licencia}.
+\vspace{0.15cm}
+\begin{center}
+\begin{tikzpicture}
+  \node[nube=gPostgres] at (0,0) {\includegraphics[height=0.8cm]{logos/postgresql}\\[2pt]{\color{gPostgres}\bfseries PostgreSQL}\\[4pt]\dentro{Supabase}, \dentro{Neon}\\[2pt]{\setlength{\fboxsep}{1.5pt}\fcolorbox{licLibre}{licLibre!12}{\tiny\bfseries\color{licLibre}PLAN GRATIS}}};
+  \node[nube=gMysql] at (3.75,0) {\includegraphics[height=0.8cm,width=1.4cm,keepaspectratio]{logos/mysql}\,\includegraphics[height=0.8cm,width=1.6cm,keepaspectratio]{logos/mariadb}\\[4pt]AWS RDS,\\Google Cloud SQL\\[2pt]{\setlength{\fboxsep}{1.5pt}\fcolorbox{licGpl}{licGpl!12}{\tiny\bfseries\color{licGpl}PRUEBA GRATIS}}};
+  \node[nube=gSqlite] at (7.5,0) {\includegraphics[height=0.8cm,width=2.4cm,keepaspectratio]{logos/sqlite}\\[4pt]\dentro{Turso}, \dentro{Cloudflare D1}\\[2pt]{\setlength{\fboxsep}{1.5pt}\fcolorbox{licLibre}{licLibre!12}{\tiny\bfseries\color{licLibre}PLAN GRATIS}}};
+  \node[nube=gSqlserver] at (11.25,0) {\includegraphics[height=0.8cm]{logos/sqlserver}\,\includegraphics[height=0.8cm,width=1.9cm,keepaspectratio]{logos/oracle}\\[2pt]{\color{gSqlserver}\bfseries SQL Server y Oracle}\\[4pt]Azure SQL,\\Oracle Cloud\\[2pt]{\setlength{\fboxsep}{1.5pt}\fcolorbox{licPago}{licPago!12}{\tiny\bfseries\color{licPago}+ LICENCIA}}};
+\end{tikzpicture}
+\end{center}
+\vspace{0.1cm}
+{\centering\scriptsize\dentro{Resaltado}: plan gratis que no vence. \gris{Sus límites y precios cambian: revísalos antes de elegir.}\par}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{Video: ¿qué es NoSQL?}
+\begin{center}
+\begin{tikzpicture}
+  \node[video=mongo,minimum width=11cm,minimum height=4.2cm,font=\small] {%
+    \includegraphics[height=0.7cm]{logos/mongodb}\quad\includegraphics[height=0.7cm]{logos/firebase}\quad\includegraphics[height=0.7cm]{logos/redis}\quad\includegraphics[height=0.7cm]{logos/dynamodb}\\[10pt]
+    {\color{mongo}\bfseries\large Bases de datos NoSQL}\\[10pt]
+    \href{https://www.youtube.com/watch?v=jnKy3yYHVsQ}{{\setlength{\fboxsep}{4pt}\colorbox{mongo}{\small\bfseries\color{white}$\blacktriangleright$ Ver video}}}\\[4pt]
+    {\scriptsize\gris{\texttt{youtu.be/jnKy3yYHVsQ}}}};
+\end{tikzpicture}
+\end{center}
+\end{frame}
+% ---------------------------------------------------------------------
+\definecolor{nRedis}{HTML}{DC382D}
+\definecolor{nFirebase}{HTML}{E8710A}
+\definecolor{nDynamo}{HTML}{2E73B8}
+\begin{frame}{NoSQL en la nube}
+\small Muchos servicios NoSQL cobran \textbf{por uso} (lecturas, escrituras y espacio): si tu aplicación es pequeña, pagas poco o nada.
+\vspace{0.15cm}
+\begin{center}
+\begin{tikzpicture}
+  \node[nube=mongo] at (0,0) {\includegraphics[height=0.8cm,width=2.8cm,keepaspectratio]{logos/mongodb}\\[2pt]{\color{mongo}\bfseries Documentos}\\[4pt]\dentro{MongoDB Atlas}\\[2pt]{\setlength{\fboxsep}{1.5pt}\fcolorbox{licLibre}{licLibre!12}{\tiny\bfseries\color{licLibre}PLAN GRATIS}}};
+  \node[nube=nRedis] at (7.5,0) {\includegraphics[height=0.8cm,width=2.8cm,keepaspectratio]{logos/redis}\\[2pt]{\color{nRedis}\bfseries Clave-valor}\\[4pt]Redis Cloud, \dentro{Upstash}\\[2pt]{\setlength{\fboxsep}{1.5pt}\fcolorbox{licLibre}{licLibre!12}{\tiny\bfseries\color{licLibre}PLAN GRATIS}}};
+  \node[nube=nFirebase] at (3.75,0) {\includegraphics[height=0.8cm,width=2.8cm,keepaspectratio]{logos/firebase}\\[2pt]{\color{nFirebase}\bfseries Documentos}\\[4pt]\dentro{Firestore} (Google)\\[2pt]{\setlength{\fboxsep}{1.5pt}\fcolorbox{licLibre}{licLibre!12}{\tiny\bfseries\color{licLibre}PLAN GRATIS}}};
+  \node[nube=nDynamo] at (11.25,0) {\includegraphics[height=0.8cm]{logos/dynamodb}\\[2pt]{\color{nDynamo}\bfseries DynamoDB}\\[4pt]Clave-valor (AWS)\\[2pt]{\setlength{\fboxsep}{1.5pt}\fcolorbox{licLibre}{licLibre!12}{\tiny\bfseries\color{licLibre}PLAN GRATIS}}};
+\end{tikzpicture}
+\end{center}
+\vspace{0.1cm}
+{\centering\scriptsize\dentro{Resaltado}: plan gratis que no vence. \gris{Sus límites y precios cambian: revísalos antes de elegir.}\par}
+\end{frame}
+% =======================================================================
+\seccion{Roles}
+% ---------------------------------------------------------------------
+\begin{frame}{Un equipo de software hoy: seis áreas}
+\begin{center}
+\begin{tikzpicture}[font=\scriptsize]
+  \foreach \x/\y/\a/\b/\t/\q in {
+    0/0/product-owner/scrum-master/{Producto y gestión}/{¿Qué se construye y cuándo?},
+    4.6/0/ui-designer/ux-researcher/{Diseño}/{¿Cómo se ve y se usa?},
+    9.2/0/frontend-dev/backend-dev/{Desarrollo}/{¿Cómo funciona por dentro?},
+    0/-2.75/qa-engineer/tech-lead/{Calidad}/{¿Funciona bien?},
+    4.6/-2.75/cloud-engineer/database-administrator/{Infraestructura y datos}/{¿Dónde corre y dónde se guardan los datos?},
+    9.2/-2.75/data-analyst/ai-engineer/{Datos e IA}/{¿Qué dicen los datos?}} {
+    \node[draw=utpGrisMedio,thick,rounded corners=4pt,fill=white,text width=4.1cm,minimum height=2.45cm,align=center] at (\x,\y)
+      {\includegraphics[height=1.15cm]{roles/\a}\includegraphics[height=1.15cm]{roles/\b}\\[.5mm]{\small\bfseries\t}\\[.3mm]{\color{utpGris}\q}};
+  }
+\end{tikzpicture}
+\end{center}
+\vspace{1mm}
+{\small En un equipo pequeño, una persona cubre varios roles. En uno grande, cada rol es un puesto.}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{Producto y diseño: qué se construye}
+\begin{columns}[T,onlytextwidth]
+\column{.32\textwidth}
+\rol{product-owner}{Product owner}{Decide qué se hace primero en cada sprint.}
+\rol{product-manager}{Gerente de producto}{Decide qué producto se construye y por qué.}
+\column{.32\textwidth}
+\rol{scrum-master}{Scrum master}{Organiza las reuniones y quita lo que frena al equipo.}
+\rol{business-analyst}{Analista de negocio}{Convierte lo que pide el negocio en requisitos y reglas.}
+\column{.32\textwidth}
+\rol{ux-researcher}{Investigador UX}{Observa cómo usan la app las personas.}
+\rol{ui-designer}{Diseñador UI}{Diseña las pantallas, por ejemplo en Figma.}
+\end{columns}
+\vspace{2mm}
+\begin{center}
+\colorbox{utpGrisClaro}{\parbox{.9\textwidth}{\centering\small Un \textbf{sprint} es un ciclo corto de trabajo, de 1 o 2 semanas. Al final, el equipo muestra lo que terminó.}}
+\end{center}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{Desarrollo y calidad: cómo se construye}
+\begin{columns}[T,onlytextwidth]
+\column{.32\textwidth}
+\rol{frontend-dev}{Desarrollador frontend}{Programa lo que se ve en el navegador, por ejemplo con React.}
+\rol{backend-dev}{Desarrollador backend}{Programa la API, sus reglas y las consultas a la base de datos.}
+\column{.32\textwidth}
+\rol{junior-fullstack-dev}{Desarrollador full stack}{Hace frontend y backend. Muchos empiezan aquí.}
+\rol{mobile-dev}{Desarrollador móvil}{Programa la app de Android o de iPhone.}
+\column{.32\textwidth}
+\rol{tech-lead}{Líder técnico}{Guía al equipo y revisa su código.}
+\rol{qa-engineer}{QA (calidad)}{Prueba la app con datos de ejemplo y casos que deben fallar.}
+\end{columns}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{Infraestructura y datos: dónde corre}
+\begin{columns}[T,onlytextwidth]
+\column{.32\textwidth}
+\rol{cloud-engineer}{Ingeniero cloud}{Crea y opera servidores y bases de datos en la nube.}
+\rol{cloud-architect}{Arquitecto cloud}{Decide qué servicios y qué gestor usar, y cómo se conectan.}
+\column{.32\textwidth}
+\rol{devops-engineer}{Ingeniero DevOps}{Automatiza construir y publicar la aplicación.}
+\rol{site-reliability-engineer}{Ingeniero SRE}{Vigila que el sistema siga disponible: métricas, alertas y caídas.}
+\column{.32\textwidth}
+\rol{security-engineer}{Ingeniero de seguridad}{Revisa permisos, accesos y datos expuestos.}
+\rol{database-administrator}{Administrador de bases de datos}{Cuida las bases de datos: backups, usuarios y rendimiento.}
+\end{columns}
+\vspace{2mm}
+\begin{center}
+\colorbox{utpGrisClaro}{\parbox{.9\textwidth}{\centering\small El \textbf{administrador de bases de datos} es uno de los roles más cercanos a este curso.}}
+\end{center}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{Datos e IA}
+\begin{columns}[T,onlytextwidth]
+\column{.32\textwidth}
+\rol{data-analyst}{Analista de datos}{Hace consultas y reportes con SQL.}
+\rol{data-engineer}{Ingeniero de datos}{Mueve y prepara los datos entre bases de datos.}
+\column{.32\textwidth}
+\rol{data-scientist}{Científico de datos}{Analiza los datos y entrena modelos para predecir.}
+\rol{ml-engineer}{Ingeniero de ML}{Pone los modelos en producción y los mantiene.}
+\column{.32\textwidth}
+\rol{ai-engineer}{Ingeniero de IA \nuevo}{Integra modelos de IA en la app: chatbots, RAG y agentes.}
+\rol{forward-deployed-engineer}{\textit{Forward deployed engineer} \nuevo}{Trabaja dentro de la empresa cliente para adaptar e integrar el sistema.}
+\end{columns}
+\vspace{2mm}
+\begin{center}
+\colorbox{utpGrisClaro}{\parbox{.9\textwidth}{\centering\small Los marcados como \textbf{nuevo} crecieron con la IA: casi no existían hace cinco años.}}
+\end{center}
+\end{frame}
+% ---------------------------------------------------------------------
+% Un color por rol, para la tabla y el pedido
+\definecolor{rAnalista}{HTML}{7B1FA2}
+\definecolor{rArquitecto}{HTML}{2F5F9E}
+\definecolor{rBackend}{HTML}{00838F}
+\definecolor{rFrontend}{HTML}{E8710A}
+\definecolor{rDatos}{HTML}{AD7A00}
+\definecolor{rQA}{HTML}{2E7D32}
+\definecolor{rDBA}{HTML}{C42B35}
+% Nombre de un rol con su imagen, en la tabla: \rolfila{color}{imagen}{nombre}
+\newcommand{\rolfila}[3]{\raisebox{-0.35\height}{\includegraphics[height=0.75cm]{roles/#2}}\hspace{3pt}\textcolor{#1}{\bfseries #3}}
+\begin{frame}{¿Quién usa lo que vimos en el curso?}
+\begin{center}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}>{\raggedright}m{4.3cm}>{\raggedright}m{5.9cm}>{\centering\arraybackslash}m{2.3cm}@{}}
+\toprule
+\bfseries Rol & \bfseries Qué hace con la base de datos & \bfseries Sesiones \\
+\midrule
+\rowcolor{rAnalista!7}\rolfila{rAnalista}{business-analyst}{Analista de negocio} & Escribe las reglas y el modelo conceptual. & \anio{rAnalista}{01--10, 20} \\
+\rowcolor{rArquitecto!7}\rolfila{rArquitecto}{cloud-architect}{Arquitecto de software} & Elige el gestor y el tipo de base de datos. & \anio{rArquitecto}{22--23, 33--35} \\
+\rowcolor{rBackend!7}\rolfila{rBackend}{backend-dev}{Desarrollador backend} & Crea tablas, escribe consultas, transacciones y procedimientos. & \anio{rBackend}{11--30} \\
+\rowcolor{rDBA!7}\rolfila{rDBA}{database-administrator}{Administrador de BD} & Crea backups, usuarios y permisos; vigila errores y lentitud. & \anio{rDBA}{18, 31--32} \\
+\rowcolor{rDatos!7}\rolfila{rDatos}{data-analyst}{Analista de datos} & Hace \texttt{SELECT} con \texttt{JOIN}, agregaciones y funciones de ventana. & \anio{rDatos}{14--19, 24--25} \\
+\rowcolor{rQA!7}\rolfila{rQA}{qa-engineer}{QA (pruebas)} & Prueba con datos de ejemplo y casos que deben fallar. & \anio{rQA}{13--14, 26} \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{frame}
+% ---------------------------------------------------------------------
+\tikzset{paso/.style={draw=#1,fill=#1!8,line width=0.9pt,rounded corners=4pt,font=\scriptsize,text width=1.85cm,minimum height=3.3cm,align=center,anchor=north}}
+\begin{frame}{Un pedido pasa por varios roles}
+\small \textbf{Pedido:} «Los clientes quieren reservar su cita de la peluquería desde la web».
+\vspace{0.2cm}
+\begin{center}
+\begin{tikzpicture}
+  \node[paso=rAnalista] (a) at (0,0)    {\includegraphics[height=0.9cm]{roles/business-analyst}\\{\color{rAnalista}\bfseries Analista}\\[3pt]Regla: un empleado no atiende dos citas a la misma hora.};
+  \node[paso=rArquitecto] (r) at (2.35,0) {\includegraphics[height=0.9cm]{roles/cloud-architect}\\{\color{rArquitecto}\bfseries Arquitecto}\\[3pt]Página web, servidor en Node y MySQL.};
+  \node[paso=rBackend] (k) at (4.7,0)  {\includegraphics[height=0.9cm]{roles/backend-dev}\\{\color{rBackend}\bfseries Backend}\\[3pt]Tabla \texttt{cita} y una transacción para reservar.};
+  \node[paso=rFrontend] (f) at (7.05,0) {\includegraphics[height=0.9cm]{roles/frontend-dev}\\{\color{rFrontend}\bfseries Frontend}\\[3pt]El formulario: servicio, empleado, día y hora.};
+  \node[paso=rQA] (q) at (9.4,0) {\includegraphics[height=0.9cm]{roles/qa-engineer}\\{\color{rQA}\bfseries QA}\\[3pt]Prueba dos reservas a la misma hora.};
+  \node[paso=rDBA] (d) at (11.75,0) {\includegraphics[height=0.9cm]{roles/database-administrator}\includegraphics[height=0.9cm]{roles/devops-engineer}\\{\color{rDBA}\bfseries DBA y DevOps}\\[3pt]Publican, crean el usuario de la app y el backup.};
+  \foreach \x/\y in {a/r,r/k,k/f,f/q,q/d} \draw[flecha,draw=utpGrisMedio] (\x.east |- 0,-1.65) -- (\y.west |- 0,-1.65);
+\end{tikzpicture}
+\end{center}
+\vspace{0.15cm}
+{\centering\small Todos hablan de \textbf{la misma base de datos}: la regla del analista termina como una restricción o una transacción.\par}
+\end{frame}
+% =======================================================================
+\seccion{AI Builder}
+% ---------------------------------------------------------------------
+\begin{frame}{AI Builder: construir software con IA}
+\vspace{-0.1cm}
+\small Un \textbf{AI Builder} construye aplicaciones \textbf{dirigiendo agentes de IA} (Claude Code, Codex, Cursor\ldots): describe qué quiere, el agente escribe el código y la persona \textbf{revisa y prueba}.
+\vspace{0.2cm}
+\begin{center}
+\begin{tikzpicture}[b/.style={caja,font=\footnotesize,text width=2.55cm,minimum height=1.35cm,align=center}]
+  \node[b] (p) at (0,0)    {\textbf{1. Describe}\\\scriptsize qué se quiere y sus reglas};
+  \node[b,draw=utpRojo!75,fill=utpRojo!7] (e) at (3.7,0) {\textbf{2. El agente}\\\scriptsize escribe el código y lo ejecuta};
+  \node[b] (r) at (7.4,0)  {\textbf{3. Revisa y prueba}\\\scriptsize ¿hace lo pedido? ¿está bien hecho?};
+  \node[b,fill=utpGrisClaro] (l) at (10.9,0) {\textbf{Listo}\\\scriptsize se publica};
+  \draw[flecha] (p)--(e); \draw[flecha] (e)--(r); \draw[flecha] (r)--node[above,font=\scriptsize]{sí}(l);
+  \draw[flecha] (r.south) -- ++(0,-.55) -| node[pos=.25,below,font=\scriptsize]{no: pide la corrección} (e.south);
+\end{tikzpicture}
+\end{center}
+\vspace{0.1cm}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\etiqueta{Lo que cambia}\par\vspace{4pt}
+\footnotesize Se escribe menos código a mano. Se escribe más \textbf{qué} se quiere: pedidos claros, reglas y criterios para saber si está bien.
+\column{.48\textwidth}
+\etiqueta{Lo que no cambia}\par\vspace{4pt}
+\footnotesize Hay que \textbf{saber si está bien}: el modelo, las claves, las consultas, los permisos y los backups. Eso es lo que vimos en el curso.
+\end{columns}
+\end{frame}
+% =======================================================================
+\seccion{Skills}
+% ---------------------------------------------------------------------
+\begin{frame}{Skill: instrucciones guardadas para el agente}
+\vspace{-0.1cm}
+\begin{columns}[T,onlytextwidth]
+\column{.55\textwidth}
+\centering\etiqueta{\textasciitilde/.claude/skills/commit-push/SKILL.md}\par\vspace{3pt}
+\begin{sqlmicro}[\col]
+\dentro{-{}-{}-}\\
+\dentro{name:} commit-push\\
+\dentro{description:} Agrega todos los cambios (git add .),\\
+\ind crea un commit con un mensaje Conventional Commit\\
+\ind de una sola línea y hace git push origin main.\\
+\ind Úsalo cuando el usuario pida "commit y push",\\
+\ind "sube los cambios" \ldots{} o invoque /commit-push.\\
+model: haiku\\
+\dentro{-{}-{}-}\\[3pt]
+\# Commit y push en un paso\\
+\#\# Pasos\\
+1. Prepara y mira todo en una sola llamada\\
+2. Escribe el mensaje\\
+3. Commit y push en una sola llamada\\
+4. Informa \ldots\\
+\#\# Cuándo detenerse \ldots
+\end{sqlmicro}
+\column{.42\textwidth}
+\footnotesize\raggedright
+Un \textbf{skill} es una carpeta con un archivo \texttt{SKILL.md}: los pasos para hacer \textbf{una tarea}, escritos una vez.\\[8pt]
+\npieza{1}\ \texttt{name} y \texttt{description}: el agente lee solo esto al empezar.\\[6pt]
+\npieza{2}\ Si el pedido coincide con la descripción, o se escribe \texttt{/commit-push}, carga el resto y sigue los pasos.\\[6pt]
+\npieza{3}\ Así la tarea se hace \textbf{siempre igual}, sin volver a explicarla.
+\end{columns}
+\end{frame}
+% ---------------------------------------------------------------------
+\begin{frame}{Cierre}
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{>{\raggedright\bfseries}p{3.4cm}>{\raggedright\arraybackslash}p{9.6cm}}
+\toprule
+El curso & Del caso al modelo, a las tablas, a las consultas, a programar y administrar, hasta la aplicación. \\
+Gestores & Oracle, PostgreSQL, SQL Server, MySQL, SQLite y MariaDB: de dónde vienen y qué permite su licencia. \\
+La nube & El servidor tiene que estar en algún lugar. Los gestores libres y muchos NoSQL tienen planes gratis. \\
+Roles & Analista, backend, DBA, analista de datos y más usan la misma base de datos. \\
+AI Builder & El agente escribe el código; la persona revisa con lo que sabe de base de datos. \\
+Skills & Un skill guarda los pasos de una tarea para que el agente la haga siempre igual. \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{frame}
+
+\begin{frame}{Referencias}
+\footnotesize
+\begin{itemize}\setlength\itemsep{6pt}
+\item Silberschatz, A., Korth, H. F., \& Sudarshan, S. (2014). \textit{Fundamentos de bases de datos} (6.ª ed.). McGraw-Hill.
+\item SQLite. \href{https://www.sqlite.org/about.html}{\textit{About SQLite}}. Node.js. \href{https://nodejs.org/api/sqlite.html}{\textit{SQLite (node:sqlite)}}.
+\item AprendeSQL. \href{https://www.aprendesql.dev/motores-de-bases-de-datos}{\textit{Motores de bases de datos: cuál elegir y por qué}}.
+\item Anthropic. Claude Code: \href{https://code.claude.com/docs/en/skills}{\textit{Skills}}.
+\end{itemize}
+\end{frame}
+% Cierre UTP
+{
+  \setbeamertemplate{background canvas}{%
+    \includegraphics[width=\paperwidth,height=\paperheight]{gracias-final.pdf}%
+  }
+  \setbeamertemplate{footline}{}
+  \begin{frame}[plain]
+  \end{frame}
+}
+
+\end{document}

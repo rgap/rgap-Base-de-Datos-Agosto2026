@@ -1,0 +1,17 @@
+{
+  "name": "nosql",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "db:up": "docker run --name mongo-curso -p 27017:27017 -d mongo:7 && docker run --name redis-curso -p 6379:6379 -d redis:7",
+    "db:start": "docker start mongo-curso redis-curso",
+    "db:stop": "docker stop mongo-curso redis-curso",
+    "mongo": "node mongo.ts",
+    "redis": "node redis.ts"
+  },
+  "dependencies": {
+    "mongodb": "^6.10.0",
+    "redis": "^4.7.0"
+  }
+}
